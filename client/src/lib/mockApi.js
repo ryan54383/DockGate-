@@ -18,8 +18,8 @@ let EXTRA_WAREHOUSES = [
 
 const WAREHOUSE = {
   _id: 'wh-north-01',
-  code: 'WH-NORTH-01',
-  name: 'North Regional Distribution Hub',
+  code: 'WH-KEYSTONE-01',
+  name: 'Keystone Cargo Hub',
   address: '4500 Logistics Parkway, Bhiwandi Hub',
   location: { lat: 19.2813, lng: 73.0483 },
   timezone: 'Asia/Kolkata',
@@ -27,44 +27,152 @@ const WAREHOUSE = {
   slotDurationMinutes: 60,
 };
 
+const FIRM_DOMAIN = 'keystonecargo.in';
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i;
+
+const KEYSTONE_STAFF = [
+  ...Array.from({ length: 2 }, (_, idx) => {
+    const num = String(idx + 1).padStart(2, '0');
+    const email = `sup${num}@${FIRM_DOMAIN}`;
+    return {
+      id: `u-ks-sup-${num}`,
+      _id: `u-ks-sup-${num}`,
+      email,
+      password: email,
+      name: `Keystone Supervisor ${num}`,
+      role: 'supervisor',
+      companyName: 'Keystone Cargo',
+      fleetVerified: true,
+      warehouseId: WAREHOUSE._id,
+    };
+  }),
+  ...Array.from({ length: 20 }, (_, idx) => {
+    const num = String(idx + 1).padStart(2, '0');
+    const email = `grd${num}@${FIRM_DOMAIN}`;
+    return {
+      id: `u-ks-grd-${num}`,
+      _id: `u-ks-grd-${num}`,
+      email,
+      password: email,
+      name: `Keystone Guard ${num}`,
+      role: 'guard',
+      companyName: 'Keystone Cargo Security',
+      fleetVerified: true,
+      warehouseId: WAREHOUSE._id,
+    };
+  }),
+];
+
 const USERS = [
+  ...KEYSTONE_STAFF,
   {
     id: 'u-sup',
     _id: 'u-sup',
     email: 'supervisor@dockgate.local',
+    password: 'DockGate123!',
     name: 'Elena Vance',
     role: 'supervisor',
-    companyName: 'DockGate Operations',
+    companyName: 'Keystone Cargo',
+    fleetVerified: true,
     warehouseId: WAREHOUSE._id,
   },
   {
     id: 'u-guard',
     _id: 'u-guard',
     email: 'guard@dockgate.local',
+    password: 'DockGate123!',
     name: 'Marcus Cole',
     role: 'guard',
-    companyName: 'DockGate Security',
+    companyName: 'Keystone Cargo Security',
+    fleetVerified: true,
     warehouseId: WAREHOUSE._id,
   },
   {
     id: 'u-sup1',
     _id: 'u-sup1',
     email: 'supplier1@acme-logistics.local',
+    password: 'DockGate123!',
     name: 'Priya Nair',
     role: 'supplier',
     companyName: 'Acme Logistics Ltd.',
+    gstin: '27AABCU9603R1ZM',
+    primaryPlate: 'KA-01-HG-4421',
+    fleetRcNumber: 'RC-KA01-2026-881',
+    fleetVerified: true,
     warehouseId: null,
   },
   {
     id: 'u-sup2',
     _id: 'u-sup2',
     email: 'supplier2@veridian-freight.local',
+    password: 'DockGate123!',
     name: 'Liam Mercer',
     role: 'supplier',
     companyName: 'Veridian Freight Co.',
+    gstin: '29AABCV4412R1Z5',
+    primaryPlate: 'MH-12-TR-9088',
+    fleetRcNumber: 'RC-MH12-2026-442',
+    fleetVerified: true,
     warehouseId: null,
   },
 ];
+
+const MOCK_DRIVER_POOL = [
+  { name: 'Suresh Patil', phone: '+91-9823011402', state: 'MH', rto: '12', type: '20ft Container' },
+  { name: 'Ramesh Yadav', phone: '+91-9811450291', state: 'KA', rto: '01', type: 'Refrigerated' },
+  { name: 'Manoj Tiwari', phone: '+91-9871223344', state: 'TN', rto: '09', type: 'Flatbed' },
+  { name: 'Deepak Verma', phone: '+91-9845099812', state: 'GJ', rto: '03', type: 'Hazmat Tanker' },
+  { name: 'Kiran Deshmukh', phone: '+91-9867123490', state: 'MH', rto: '14', type: '20ft Container' },
+  { name: 'Harish Nair', phone: '+91-9847055612', state: 'KL', rto: '07', type: 'Refrigerated' },
+];
+
+function seedMockFleetForSupplier(supplierId, primaryPlate, ownerName = '') {
+  const existing = trucks.filter((t) => t.supplierId === supplierId && t.isActive);
+  if (existing.length >= 5) return;
+  const used = new Set(existing.map((t) => t.normalizedPlate));
+  const added = [];
+  if (primaryPlate) {
+    const clean = primaryPlate.trim().toUpperCase();
+    const n = normPlate(clean);
+    if (!used.has(n)) {
+      used.add(n);
+      added.push({
+        _id: `trk-${Date.now()}-0`,
+        supplierId,
+        plateNumber: clean,
+        normalizedPlate: n,
+        driverName: ownerName ? `${ownerName.split(' ')[0]} (Lead Driver)` : 'Rajesh Kumar',
+        driverPhone: '+91-9876543210',
+        vehicleType: '20ft Container',
+        isActive: true,
+      });
+    }
+  }
+  const letters = 'ABCDEFGHJKLMNPRSTUVWXYZ';
+  const shuffled = MOCK_DRIVER_POOL.slice().sort(() => Math.random() - 0.5);
+  let idx = 1;
+  for (const d of shuffled) {
+    if (existing.length + added.length >= 5) break;
+    const l1 = letters[Math.floor(Math.random() * letters.length)];
+    const l2 = letters[Math.floor(Math.random() * letters.length)];
+    const num = Math.floor(1000 + Math.random() * 9000);
+    const plate = `${d.state}-${d.rto}-${l1}${l2}-${num}`;
+    const n = normPlate(plate);
+    if (used.has(n)) continue;
+    used.add(n);
+    added.push({
+      _id: `trk-${Date.now()}-${idx++}`,
+      supplierId,
+      plateNumber: plate,
+      normalizedPlate: n,
+      driverName: d.name,
+      driverPhone: d.phone,
+      vehicleType: d.type,
+      isActive: true,
+    });
+  }
+  trucks.unshift(...added);
+}
 
 let bays = [
   { _id: 'bay-1', warehouseId: WAREHOUSE._id, bayCode: 'BAY-01', name: 'North Dock 1', dockType: 'STANDARD', maxWeightKg: 28000, status: 'ACTIVE' },
@@ -419,31 +527,91 @@ export async function handleMockRequest(path, options = {}) {
   }
 
   if (pathname === '/auth/login' && method === 'POST') {
-    const user = USERS.find((u) => u.email.toLowerCase() === (body.email || '').toLowerCase());
+    const email = (body.email || '').trim().toLowerCase();
+    const user = USERS.find((u) => u.email.toLowerCase() === email);
     if (!user) throw new Error('Invalid email or password');
+    if (user.password && body.password !== user.password) {
+      throw new Error('Invalid email or password');
+    }
     return { token: `mock:${user.id}`, user };
   }
 
   if (pathname === '/auth/google' && method === 'POST') {
-    const user = USERS.find((u) => u.role === 'supplier') || USERS[0];
+    const demoEmail = 'google.supplier@gmail.com';
+    let user = USERS.find((u) => u.email === demoEmail);
+    if (!user) {
+      user = {
+        id: `u-google-${Date.now()}`,
+        _id: `u-google-${Date.now()}`,
+        email: demoEmail,
+        name: 'Google Supplier',
+        companyName: '',
+        gstin: '',
+        primaryPlate: '',
+        fleetRcNumber: '',
+        fleetVerified: false,
+        role: 'supplier',
+        warehouseId: null,
+      };
+      USERS.push(user);
+      saveMockState();
+    }
     return { token: `mock:${user.id}`, user };
   }
 
   if (pathname === '/auth/register' && method === 'POST') {
-    const existing = USERS.find((u) => u.email.toLowerCase() === (body.email || '').toLowerCase());
+    const email = (body.email || '').trim().toLowerCase();
+    if (email.endsWith(`@${FIRM_DOMAIN}`)) {
+      throw new Error(
+        'Keystone Cargo staff accounts are pre-assigned. Use Sign In with your assigned ID.'
+      );
+    }
+    const existing = USERS.find((u) => u.email.toLowerCase() === email);
     if (existing) throw new Error('Email is already registered');
+    if (!GSTIN_REGEX.test((body.gstin || '').trim())) {
+      throw new Error('Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)');
+    }
+    if ((body.primaryPlate || '').trim().length < 4 || (body.fleetRcNumber || '').trim().length < 4) {
+      throw new Error('Enter your primary truck plate and RC / fleet registration #');
+    }
+    const newId = `u-${Date.now()}`;
     const newUser = {
-      id: `u-${Date.now()}`,
-      _id: `u-${Date.now()}`,
-      email: body.email.toLowerCase(),
+      id: newId,
+      _id: newId,
+      email,
+      password: body.password,
       name: body.name,
       companyName: body.companyName,
+      gstin: body.gstin.trim().toUpperCase(),
+      primaryPlate: body.primaryPlate.trim().toUpperCase(),
+      fleetRcNumber: body.fleetRcNumber.trim().toUpperCase(),
+      fleetVerified: true,
       role: 'supplier',
       warehouseId: null,
     };
     USERS.push(newUser);
+    seedMockFleetForSupplier(newId, newUser.primaryPlate, newUser.name);
     saveMockState();
     return { token: `mock:${newUser.id}`, user: newUser };
+  }
+
+  if (pathname === '/auth/verify-supplier' && method === 'POST') {
+    const curUser = getCurrentMockUser();
+    if (!curUser) throw new Error('Authentication required');
+    if (!GSTIN_REGEX.test((body.gstin || '').trim())) {
+      throw new Error('Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)');
+    }
+    if ((body.primaryPlate || '').trim().length < 4 || (body.fleetRcNumber || '').trim().length < 4) {
+      throw new Error('Enter your primary truck plate and RC / fleet registration #');
+    }
+    curUser.companyName = (body.companyName || '').trim();
+    curUser.gstin = body.gstin.trim().toUpperCase();
+    curUser.primaryPlate = body.primaryPlate.trim().toUpperCase();
+    curUser.fleetRcNumber = body.fleetRcNumber.trim().toUpperCase();
+    curUser.fleetVerified = true;
+    seedMockFleetForSupplier(curUser.id, curUser.primaryPlate, curUser.name);
+    saveMockState();
+    return { user: curUser };
   }
 
   if (pathname === '/auth/me') {

@@ -40,6 +40,14 @@ function AppShell() {
     );
   }
 
+  if (user.role === 'supplier' && user.fleetVerified === false) {
+    return (
+      <div key="verify-supplier" className="animate-page-enter">
+        <LoginPage verifyOnly />
+      </div>
+    );
+  }
+
   return (
     <div key={`role-${user.role}`} className="animate-page-enter">
       {user.role === 'supplier' && <SupplierDashboard />}

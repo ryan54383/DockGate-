@@ -31,6 +31,28 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    gstin: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    primaryPlate: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    fleetRcNumber: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    fleetVerified: {
+      type: Boolean,
+      default: false,
+    },
     warehouseId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Warehouse',

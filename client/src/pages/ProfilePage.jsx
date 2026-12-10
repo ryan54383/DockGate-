@@ -132,10 +132,28 @@ export default function ProfilePage({ onBack }) {
               />
               <span>
                 {user.warehouseId
-                  ? 'Assigned to Northgate Warehouse (WH-NORTH-01)'
+                  ? 'Assigned to Keystone Cargo Hub (WH-KEYSTONE-01)'
                   : 'All Active Warehouses'}
               </span>
             </div>
+            {user.role === 'supplier' && user.fleetVerified && (
+              <div className="pt-2 border-t border-[#16161d]/[0.06] space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[11px] font-semibold text-[#065F46]">
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Verified Fleet Carrier
+                </span>
+                {user.gstin && (
+                  <p className="text-xs font-mono text-[#46464E]">
+                    GSTIN: <span className="font-semibold text-[#0B0B0C]">{user.gstin}</span>
+                  </p>
+                )}
+                {user.fleetRcNumber && (
+                  <p className="text-xs font-mono text-[#46464E]">
+                    Fleet RC: <span className="font-semibold text-[#0B0B0C]">{user.fleetRcNumber}</span>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </section>
 

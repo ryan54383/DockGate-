@@ -6,8 +6,13 @@ import { z } from 'zod';
 import { env } from '../config/env.js';
 import { ROLES } from '../constants/roles.js';
 import { User } from '../models/index.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
+import {
+  FIRM_DOMAIN,
+  GSTIN_REGEX,
+  seedSupplierFleet,
+} from '../services/keystoneBootstrap.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = Router();
@@ -21,9 +26,25 @@ const loginSchema = z.object({
 
 const registerSupplierSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
   name: z.string().min(2).max(100),
   companyName: z.string().min(2).max(120),
+  gstin: z
+    .string()
+    .trim()
+    .regex(GSTIN_REGEX, 'Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)'),
+  primaryPlate: z.string().trim().min(4, 'Enter a valid truck plate number').max(24),
+  fleetRcNumber: z.string().trim().min(4, 'Enter a valid RC / fleet registration #').max(40),
+});
+
+const verifySupplierSchema = z.object({
+  companyName: z.string().trim().min(2).max(120),
+  gstin: z
+    .string()
+    .trim()
+    .regex(GSTIN_REGEX, 'Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)'),
+  primaryPlate: z.string().trim().min(4, 'Enter a valid truck plate number').max(24),
+  fleetRcNumber: z.string().trim().min(4, 'Enter a valid RC / fleet registration #').max(40),
 });
 
 function signToken(user) {
@@ -45,6 +66,10 @@ function sanitizeUser(user) {
     name: user.name,
     role: user.role,
     companyName: user.companyName || '',
+    gstin: user.gstin || '',
+    primaryPlate: user.primaryPlate || '',
+    fleetRcNumber: user.fleetRcNumber || '',
+    fleetVerified: Boolean(user.fleetVerified || user.role !== ROLES.SUPPLIER),
     warehouseId: user.warehouseId || null,
   };
 }
@@ -80,20 +105,34 @@ router.post(
   authLimiter,
   asyncHandler(async (req, res) => {
     const data = registerSupplierSchema.parse(req.body);
-    const existing = await User.findOne({ email: data.email.toLowerCase() }).lean();
+    const email = data.email.trim().toLowerCase();
+    if (email.endsWith(`@${FIRM_DOMAIN}`)) {
+      throw new AppError(
+        403,
+        'Keystone Cargo staff accounts are pre-assigned. Use Sign In with your assigned ID.',
+        'STAFF_SIGNUP_BLOCKED'
+      );
+    }
+    const existing = await User.findOne({ email }).lean();
     if (existing) {
       throw new AppError(409, 'Email is already registered', 'EMAIL_IN_USE');
     }
 
     const passwordHash = await User.hashPassword(data.password);
     const user = await User.create({
-      email: data.email.toLowerCase(),
+      email,
       passwordHash,
       name: data.name,
       companyName: data.companyName,
+      gstin: data.gstin.toUpperCase(),
+      primaryPlate: data.primaryPlate.toUpperCase(),
+      fleetRcNumber: data.fleetRcNumber.toUpperCase(),
+      fleetVerified: true,
       role: ROLES.SUPPLIER,
       warehouseId: null,
     });
+
+    await seedSupplierFleet(user._id, data.primaryPlate, data.name);
 
     const token = signToken(user);
     res.status(201).json({
@@ -129,6 +168,14 @@ router.post(
     }
 
     const email = payload.email.toLowerCase();
+    if (email.endsWith(`@${FIRM_DOMAIN}`)) {
+      throw new AppError(
+        403,
+        'Keystone Cargo supervisors and guards must sign in using Email & Password.',
+        'STAFF_GOOGLE_DISABLED'
+      );
+    }
+
     let user = await User.findOne({ email });
     if (!user) {
       const randomPassword = crypto.randomBytes(24).toString('hex');
@@ -137,12 +184,19 @@ router.post(
         email,
         passwordHash,
         name: payload.name || email.split('@')[0],
-        companyName: payload.hd || 'Google Workspace',
+        companyName: '',
+        fleetVerified: false,
         role: ROLES.SUPPLIER,
         warehouseId: null,
       });
     } else if (!user.isActive) {
       throw new AppError(401, 'Account is disabled', 'ACCOUNT_DISABLED');
+    } else if (user.role !== ROLES.SUPPLIER) {
+      throw new AppError(
+        403,
+        'Google Sign-In is only enabled for Supplier accounts.',
+        'STAFF_GOOGLE_DISABLED'
+      );
     }
 
     const token = signToken(user);
@@ -150,6 +204,28 @@ router.post(
       token,
       user: sanitizeUser(user),
     });
+  })
+);
+
+router.post(
+  '/verify-supplier',
+  requireAuth,
+  requireRole(ROLES.SUPPLIER),
+  asyncHandler(async (req, res) => {
+    const data = verifySupplierSchema.parse(req.body || {});
+    const user = await User.findById(req.user._id);
+    if (!user) throw new AppError(404, 'User not found', 'NOT_FOUND');
+
+    user.companyName = data.companyName;
+    user.gstin = data.gstin.toUpperCase();
+    user.primaryPlate = data.primaryPlate.toUpperCase();
+    user.fleetRcNumber = data.fleetRcNumber.toUpperCase();
+    user.fleetVerified = true;
+    await user.save();
+
+    await seedSupplierFleet(user._id, data.primaryPlate, user.name);
+
+    res.json({ user: sanitizeUser(user) });
   })
 );
 
