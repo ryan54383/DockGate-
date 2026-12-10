@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://dockgate-api.onrender.com/api/$1"
+      "destination": "https://dockgate.onrender.com"
     },
     {
       "source": "/(.*)",
