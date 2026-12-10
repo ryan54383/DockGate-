@@ -4,7 +4,7 @@ import { BOOKING_STATUS, PERSISTED_BOOKING_STATUSES } from '../constants/booking
 import { ROLES } from '../constants/roles.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
-import { Bay, Booking, BookingEvent, DOCK_TYPES, VEHICLE_TYPES } from '../models/index.js';
+import { Bay, Booking, GateEvent, DOCK_TYPES, VEHICLE_TYPES } from '../models/index.js';
 import {
   autoExpireNoShows,
   createSupplierBooking,
@@ -253,7 +253,7 @@ router.patch(
     booking.slotEnd = newEnd;
     await booking.save();
 
-    await BookingEvent.create({
+    await GateEvent.create({
       bookingId: booking._id,
       warehouseId: booking.warehouseId,
       bayId: openBay._id,

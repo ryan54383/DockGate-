@@ -4,7 +4,7 @@ import { BOOKING_STATUS } from '../constants/bookingStates.js';
 import { ROLES } from '../constants/roles.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import crypto from 'node:crypto';
-import { Bay, Booking, BookingEvent, DOCK_TYPES } from '../models/index.js';
+import { Bay, Booking, GateEvent, DOCK_TYPES } from '../models/index.js';
 import {
   autoExpireNoShows,
   transitionBookingStatus,
@@ -178,7 +178,7 @@ router.post(
       checkedInAt: now,
     });
 
-    await BookingEvent.create({
+    await GateEvent.create({
       bookingId: created._id,
       warehouseId: req.user.warehouseId,
       bayId: openBay._id,
