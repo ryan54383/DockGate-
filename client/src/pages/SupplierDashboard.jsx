@@ -1,0 +1,1580 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Building2,
+  Calendar,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  MessageCircle,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Truck,
+  Users,
+  X,
+} from 'lucide-react';
+import AppShellLayout from '../components/AppShellLayout.jsx';
+import SearchableSelect from '../components/SearchableSelect.jsx';
+import StatusBadge from '../components/StatusBadge.jsx';
+import WarehouseMap from '../components/WarehouseMap.jsx';
+import { api } from '../lib/api.js';
+import {
+  formatLocalDate,
+  formatLocalHourWindow,
+  todayUtcDateStr,
+} from '../lib/format.js';
+
+function addDaysUtc(dateStr, days) {
+  const d = new Date(`${dateStr}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+const TRUCK_TYPES = [
+  { dockType: 'STANDARD', vehicleType: '20ft Container', label: 'Standard' },
+  { dockType: 'REFRIGERATED', vehicleType: 'Refrigerated', label: 'Cold / Reefer' },
+  { dockType: 'FLATBED', vehicleType: 'Flatbed', label: 'Flatbed' },
+  { dockType: 'HAZMAT', vehicleType: 'Hazmat Tanker', label: 'Hazmat' },
+];
+
+export default function SupplierDashboard() {
+  const [activeNav, setActiveNav] = useState('book');
+  const [search, setSearch] = useState('');
+  const [warehouses, setWarehouses] = useState([]);
+  const [warehouseId, setWarehouseId] = useState('');
+  const [date, setDate] = useState(todayUtcDateStr());
+  const [slotGrid, setSlotGrid] = useState(null);
+  const [selectedHourIso, setSelectedHourIso] = useState('');
+  const [selectedDockType, setSelectedDockType] = useState('STANDARD');
+  const [bookings, setBookings] = useState([]);
+  const [savedTrucks, setSavedTrucks] = useState([]);
+  const [openChallans, setOpenChallans] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
+  const [trackingData, setTrackingData] = useState({ warehouse: null, trucks: [] });
+  const [lastCreated, setLastCreated] = useState(null);
+  const [error, setError] = useState('');
+
+  const [form, setForm] = useState({
+    plateNumber: '',
+    driverName: '',
+    driverPhone: '',
+    vehicleType: '20ft Container',
+    poNumber: '',
+  });
+
+  const [newTruck, setNewTruck] = useState({
+    plateNumber: '',
+    driverName: '',
+    driverPhone: '',
+    vehicleType: '20ft Container',
+  });
+  const [savingTruck, setSavingTruck] = useState(false);
+
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({
+    plateNumber: '',
+    driverName: '',
+    driverPhone: '',
+    vehicleType: '20ft Container',
+  });
+  const [rescheduleTarget, setRescheduleTarget] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState(todayUtcDateStr());
+  const [rescheduleGrid, setRescheduleGrid] = useState(null);
+  const [rescheduleSlotIso, setRescheduleSlotIso] = useState('');
+  const [loadingReschedule, setLoadingReschedule] = useState(false);
+
+  const todayStr = todayUtcDateStr();
+  const tomorrowStr = addDaysUtc(todayStr, 1);
+
+  useEffect(() => {
+    api
+      .getWarehouses()
+      .then((res) => {
+        setWarehouses(res.warehouses);
+        if (res.warehouses.length > 0) {
+          setWarehouseId(res.warehouses[0]._id);
+        }
+      })
+      .catch((err) => setError(err.message));
+    loadTrucksAndChallans();
+  }, []);
+
+  useEffect(() => {
+    if (warehouseId && date) {
+      loadSlots();
+    }
+  }, [warehouseId, date]);
+
+  useEffect(() => {
+    loadBookings(page, search);
+  }, [page, search]);
+
+  useEffect(() => {
+    if (!editTarget && !rescheduleTarget) return;
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        setEditTarget(null);
+        setRescheduleTarget(null);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editTarget, rescheduleTarget]);
+
+  async function loadSlots() {
+    setLoadingSlots(true);
+    setError('');
+    try {
+      const res = await api.getSlots(warehouseId, date);
+      setSlotGrid(res);
+      const firstBay = res.bays?.[0];
+      if (firstBay?.slots?.length > 0) {
+        const now = Date.now();
+        const upcoming = firstBay.slots.filter(
+          (s) => new Date(s.slotStart).getTime() >= now - 3600000
+        );
+        const list = upcoming.length > 0 ? upcoming : firstBay.slots;
+        setSelectedHourIso(list[0].slotStart);
+      } else {
+        setSelectedHourIso('');
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingSlots(false);
+    }
+  }
+
+  async function loadTrucksAndChallans() {
+    try {
+      const [tRes, cRes] = await Promise.all([
+        api.getTrucks(),
+        api.getOpenChallans(),
+      ]);
+      setSavedTrucks(tRes.trucks || []);
+      setOpenChallans(cRes.challans || []);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function loadBookings(targetPage = page, targetSearch = search) {
+    try {
+      const [res, trkRes] = await Promise.all([
+        api.getBookings({
+          page: targetPage,
+          limit: 15,
+          search: targetSearch,
+        }),
+        api.getInboundTracking(),
+      ]);
+      setBookings(res.bookings);
+      if (res.pagination) setPagination(res.pagination);
+      if (trkRes) setTrackingData(trkRes);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function buildPassText(b) {
+    const passUrl = b.driverToken
+      ? `${window.location.origin}/pass/${b.driverToken}`
+      : '';
+    return `DockGate Pass | PIN: ${b.gatePassCode || '—'} | Bay: ${
+      b.bayId?.bayCode || '—'
+    } | Time: ${formatLocalDate(b.slotStart)} ${formatLocalHourWindow(
+      b.slotStart,
+      b.slotEnd
+    )} | Plate: ${b.plateNumber}${passUrl ? ` | Driver Link: ${passUrl}` : ''}`;
+  }
+
+  function getWhatsAppUrl(b) {
+    return `https://wa.me/?text=${encodeURIComponent(buildPassText(b))}`;
+  }
+
+  function handleCopyPass(b) {
+    navigator.clipboard?.writeText(buildPassText(b));
+    setCopiedId(b._id);
+    setTimeout(() => setCopiedId(null), 2000);
+  }
+
+  // Open counts per hour filtered by selectedDockType
+  const timeSlots = useMemo(() => {
+    if (!slotGrid?.bays?.length) return [];
+    const now = Date.now();
+    const matchingBays = slotGrid.bays.filter(
+      ({ bay }) => bay.dockType === selectedDockType
+    );
+    const sourceBays = matchingBays.length > 0 ? matchingBays : slotGrid.bays;
+
+    let list = slotGrid.bays[0].slots.map((s) => {
+      const openCount = sourceBays.filter(({ slots }) => {
+        const match = slots.find((x) => x.slotStart === s.slotStart);
+        return match?.status === 'AVAILABLE';
+      }).length;
+      const startLabel = new Date(s.slotStart).toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      return {
+        slotStart: s.slotStart,
+        slotEnd: s.slotEnd,
+        openCount,
+        startLabel,
+        fullWindow: formatLocalHourWindow(s.slotStart, s.slotEnd),
+      };
+    });
+    if (date === todayStr) {
+      const upcoming = list.filter(
+        (h) => new Date(h.slotStart).getTime() >= now - 3600000
+      );
+      if (upcoming.length > 0) list = upcoming;
+    }
+    return list;
+  }, [slotGrid, selectedDockType, date, todayStr]);
+
+  const dockOptions = useMemo(() => {
+    if (!slotGrid?.bays?.length || !selectedHourIso) {
+      return TRUCK_TYPES.map((c) => ({ ...c, openCount: null }));
+    }
+    return TRUCK_TYPES.map((card) => {
+      const openCount = slotGrid.bays.filter(({ bay, slots }) => {
+        if (bay.dockType !== card.dockType) return false;
+        const match = slots.find((s) => s.slotStart === selectedHourIso);
+        return match?.status === 'AVAILABLE';
+      }).length;
+      return { ...card, openCount };
+    });
+  }, [slotGrid, selectedHourIso]);
+
+  const truckDropdownOptions = useMemo(
+    () =>
+      savedTrucks.map((t) => ({
+        key: t._id,
+        label: t.plateNumber,
+        sublabel: t.driverName,
+        searchText: `${t.plateNumber} ${t.driverName}`,
+        truck: t,
+      })),
+    [savedTrucks]
+  );
+
+  const challanDropdownOptions = useMemo(
+    () =>
+      openChallans.map((c) => ({
+        key: c.poNumber,
+        label: c.poNumber,
+        sublabel: c.label.split('·')[1]?.trim() || 'Open',
+        searchText: c.label,
+        poNumber: c.poNumber,
+      })),
+    [openChallans]
+  );
+
+  async function handleCreateBooking(e) {
+    e.preventDefault();
+    if (!selectedHourIso) return;
+    setSubmitting(true);
+    setError('');
+    setLastCreated(null);
+    try {
+      const res = await api.createBooking({
+        warehouseId,
+        dockType: selectedDockType,
+        slotStart: selectedHourIso,
+        ...form,
+      });
+      setLastCreated(res.booking || null);
+      setForm({
+        plateNumber: '',
+        driverName: '',
+        driverPhone: '',
+        vehicleType: '20ft Container',
+        poNumber: '',
+      });
+      setPage(1);
+      await Promise.all([
+        loadSlots(),
+        loadBookings(1, search),
+        loadTrucksAndChallans(),
+      ]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function openEditModal(b) {
+    setEditTarget(b);
+    setEditForm({
+      plateNumber: b.plateNumber || '',
+      driverName: b.driverName || '',
+      driverPhone: b.driverPhone || '',
+      vehicleType: b.vehicleType || '20ft Container',
+    });
+  }
+
+  async function handleUpdateVehicle(e) {
+    e.preventDefault();
+    if (!editTarget) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.updateBookingVehicle(editTarget._id, editForm);
+      setEditTarget(null);
+      await loadBookings(page, search);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function loadRescheduleSlots(whId, targetDate, dockType) {
+    setLoadingReschedule(true);
+    try {
+      const res = await api.getSlots(whId, targetDate);
+      setRescheduleGrid(res);
+      const matching = res.bays?.filter(({ bay }) => bay.dockType === dockType);
+      const source = matching?.length > 0 ? matching : res.bays || [];
+      const firstOpen = res.bays?.[0]?.slots?.find((s) =>
+        source.some(({ slots }) =>
+          slots.some((x) => x.slotStart === s.slotStart && x.status === 'AVAILABLE')
+        )
+      );
+      setRescheduleSlotIso(firstOpen?.slotStart || '');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingReschedule(false);
+    }
+  }
+
+  function openRescheduleModal(b) {
+    const whId = b.warehouseId?._id || warehouseId || warehouses[0]?._id;
+    const dockType = b.bayId?.dockType || 'STANDARD';
+    setRescheduleTarget(b);
+    setRescheduleDate(todayStr);
+    loadRescheduleSlots(whId, todayStr, dockType);
+  }
+
+  async function handleRescheduleSubmit(e) {
+    e.preventDefault();
+    if (!rescheduleTarget || !rescheduleSlotIso) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      await api.rescheduleBooking(rescheduleTarget._id, rescheduleSlotIso);
+      setRescheduleTarget(null);
+      await Promise.all([loadSlots(), loadBookings(page, search)]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const rescheduleOptions = useMemo(() => {
+    if (!rescheduleGrid?.bays?.length || !rescheduleTarget) return [];
+    const dockType = rescheduleTarget.bayId?.dockType || 'STANDARD';
+    const matching = rescheduleGrid.bays.filter(
+      ({ bay }) => bay.dockType === dockType
+    );
+    const source = matching.length > 0 ? matching : rescheduleGrid.bays;
+    return rescheduleGrid.bays[0].slots.map((s) => {
+      const openCount = source.filter(({ slots }) =>
+        slots.some((x) => x.slotStart === s.slotStart && x.status === 'AVAILABLE')
+      ).length;
+      const startLabel = new Date(s.slotStart).toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      return { slotStart: s.slotStart, startLabel, openCount };
+    });
+  }, [rescheduleGrid, rescheduleTarget]);
+
+  async function handleCancelBooking(id) {
+    setBusyId(id);
+    setError('');
+    try {
+      await api.cancelBooking(id);
+      await Promise.all([
+        loadSlots(),
+        loadBookings(page, search),
+        loadTrucksAndChallans(),
+      ]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleAddTruck(e) {
+    e.preventDefault();
+    setSavingTruck(true);
+    setError('');
+    try {
+      await api.saveTruck(newTruck);
+      setNewTruck({
+        plateNumber: '',
+        driverName: '',
+        driverPhone: '',
+        vehicleType: '20ft Container',
+      });
+      await loadTrucksAndChallans();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingTruck(false);
+    }
+  }
+
+  async function handleDeleteTruck(id) {
+    setBusyId(id);
+    setError('');
+    try {
+      await api.deleteTruck(id);
+      await loadTrucksAndChallans();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const activeDeliveriesCount = bookings.filter(
+    (b) => b.status === 'APPROVED' || b.status === 'CHECKED_IN'
+  ).length;
+
+  const navItems = [
+    { id: 'book', label: 'Book Appointment', icon: Calendar },
+    {
+      id: 'deliveries',
+      label: 'My Appointments',
+      icon: Truck,
+      badge: activeDeliveriesCount,
+    },
+    { id: 'fleet', label: 'Saved Fleet', icon: Users },
+  ];
+
+  const currentWarehouse =
+    warehouses.find((w) => w._id === warehouseId) ||
+    trackingData.warehouse ||
+    warehouses[0];
+
+  const warehouseSelector =
+    warehouses.length > 0 ? (
+      <div className="w-full flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 ring-1 ring-[#16161d]/[0.08]">
+        <Building2 className="w-3.5 h-3.5 text-[#8a3f14] shrink-0" />
+        <select
+          aria-label="Select destination warehouse"
+          value={warehouseId}
+          onChange={(e) => setWarehouseId(e.target.value)}
+          className="flex-1 min-w-0 bg-transparent text-xs font-semibold text-[#16161d] focus:outline-none pr-1 truncate"
+        >
+          {warehouses.map((w) => (
+            <option key={w._id} value={w._id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    ) : null;
+
+  return (
+    <AppShellLayout
+      navItems={navItems}
+      activeNav={activeNav}
+      onSelectNav={setActiveNav}
+      warehouseSelector={warehouseSelector}
+      pageTitle={
+        activeNav === 'book'
+          ? 'Schedule a Dock Appointment'
+          : activeNav === 'deliveries'
+          ? 'My Appointments'
+          : 'Saved Fleet'
+      }
+      pageSubtitle={
+        currentWarehouse
+          ? `${currentWarehouse.name} · ${currentWarehouse.address}`
+          : 'Select a warehouse and open 1-hour slot'
+      }
+      searchValue={search}
+      onSearchChange={
+        activeNav === 'deliveries'
+          ? (v) => {
+              setSearch(v);
+              setPage(1);
+            }
+          : null
+      }
+      searchPlaceholder="Search plate, Gate PIN, or Order #..."
+      hideSearchBar={activeNav !== 'deliveries'}
+    >
+      {error && (
+        <div
+          role="alert"
+          className="animate-banner-enter rounded-[8px] bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 text-xs font-medium text-[#991B1B] flex items-center justify-between gap-2"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            aria-label="Dismiss error"
+            onClick={() => setError('')}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* VIEW 1: OPENDOCK SLOT GRID BOOKING */}
+      {activeNav === 'book' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+          {/* Left 7 cols: Facility + Truck Type + Interactive Slot Grid + Quick Form */}
+          <section className="lg:col-span-7 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 lg:p-7 space-y-6 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            <form onSubmit={handleCreateBooking} className="space-y-6">
+              {/* Step 1: Truck Type Pills & Day Toggle */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                    1. Truck Type &amp; Date
+                  </span>
+                  <button
+                    type="button"
+                    onClick={loadSlots}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#8a3f14] hover:underline"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${loadingSlots ? 'animate-spin' : ''}`}
+                    />
+                    Refresh slots
+                  </button>
+                </div>
+
+                {/* Truck Type Pills */}
+                <div
+                  role="radiogroup"
+                  aria-label="Truck type"
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                >
+                  {dockOptions.map((card) => {
+                    const selected = selectedDockType === card.dockType;
+                    return (
+                      <button
+                        key={card.dockType}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => {
+                          setSelectedDockType(card.dockType);
+                          setForm((prev) => ({
+                            ...prev,
+                            vehicleType: card.vehicleType,
+                          }));
+                        }}
+                        className={`btn-press px-3.5 py-2.5 rounded-[16px] border text-left transition-all ${
+                          selected
+                            ? 'border-[#16161d] bg-[#16161d] text-white shadow-sm'
+                            : 'border-[#16161d]/[0.08] bg-[#f5f2ec]/80 text-[#2a2a33] hover:bg-white'
+                        }`}
+                      >
+                        <div className="text-xs font-bold truncate">
+                          {card.label}
+                        </div>
+                        {card.openCount !== null && (
+                          <div
+                            className={`font-mono text-[11px] font-semibold mt-0.5 ${
+                              selected
+                                ? 'text-[#f7dcb8]'
+                                : card.openCount === 0
+                                ? 'text-[#dc2626]'
+                                : 'text-[#16a34a]'
+                            }`}
+                          >
+                            {card.openCount} open
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Day Toggle + Date Picker */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="inline-flex p-1 rounded-full bg-[#16161d]/[0.05]">
+                    <button
+                      type="button"
+                      onClick={() => setDate(todayStr)}
+                      className={`btn-press px-4 py-1.5 rounded-full text-xs font-semibold ${
+                        date === todayStr
+                          ? 'bg-white text-[#16161d] shadow-xs'
+                          : 'text-[#4f4f5c] hover:text-[#16161d]'
+                      }`}
+                    >
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDate(tomorrowStr)}
+                      className={`btn-press px-4 py-1.5 rounded-full text-xs font-semibold ${
+                        date === tomorrowStr
+                          ? 'bg-white text-[#16161d] shadow-xs'
+                          : 'text-[#4f4f5c] hover:text-[#16161d]'
+                      }`}
+                    >
+                      Tomorrow
+                    </button>
+                  </div>
+                  <input
+                    type="date"
+                    aria-label="Choose date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="min-h-9 rounded-full border border-[#16161d]/10 bg-white/90 px-3.5 py-1.5 text-xs font-medium text-[#16161d]"
+                  />
+                </div>
+              </div>
+
+              {/* Step 2: Interactive 1-Hour Slot Grid (Opendock / Cal.com Style) */}
+              <div className="space-y-3 pt-4 border-t border-[#E2E8F0]">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                    2. Pick an Available 1-Hour Slot
+                  </span>
+                  <span className="text-[11px] text-[#64748B]">
+                    Bay auto-assigned on confirmation
+                  </span>
+                </div>
+
+                {timeSlots.length === 0 ? (
+                  <p className="text-xs text-[#64748B] py-4">
+                    No open slots for this date.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                    {timeSlots.map((slot) => {
+                      const active = selectedHourIso === slot.slotStart;
+                      const full = slot.openCount === 0;
+                      return (
+                        <button
+                          key={slot.slotStart}
+                          type="button"
+                          disabled={full}
+                          onClick={() => setSelectedHourIso(slot.slotStart)}
+                          className={`btn-press p-2.5 rounded-[14px] border text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                            active
+                              ? 'bg-[#16161d] border-[#16161d] text-white shadow-sm'
+                              : full
+                              ? 'bg-[#f5f2ec]/60 border-[#16161d]/[0.06] text-[#8b8b97]'
+                              : 'bg-white/90 border-[#16161d]/[0.08] text-[#16161d] hover:border-[#8a3f14]/50 hover:bg-white'
+                          }`}
+                        >
+                          <div className="font-mono text-xs font-bold tabular-nums">
+                            {slot.startLabel}
+                          </div>
+                          <div
+                            className={`text-[10px] font-semibold mt-0.5 flex items-center gap-1 ${
+                              active
+                                ? 'text-[#f7dcb8]'
+                                : full
+                                ? 'text-[#8b8b97]'
+                                : 'text-[#16a34a]'
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                active
+                                  ? 'bg-[#f7dcb8]'
+                                  : full
+                                  ? 'bg-[#cbd5e1]'
+                                  : 'bg-[#16a34a]'
+                              }`}
+                            />
+                            {full ? 'Full' : `${slot.openCount} open`}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Step 3: Truck & Driver */}
+              <div className="space-y-3 pt-4 border-t border-[#E2E8F0]">
+                <span className="block text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  3. Truck &amp; Load Reference
+                </span>
+
+                {/* 1-Tap Saved Truck Chips */}
+                {savedTrucks.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {savedTrucks.slice(0, 4).map((t) => {
+                      const picked = form.plateNumber === t.plateNumber;
+                      return (
+                        <button
+                          key={t._id}
+                          type="button"
+                          onClick={() => {
+                            const matched = TRUCK_TYPES.find(
+                              (c) => c.vehicleType === t.vehicleType
+                            );
+                            if (matched) setSelectedDockType(matched.dockType);
+                            setForm((prev) => ({
+                              ...prev,
+                              plateNumber: t.plateNumber,
+                              driverName: t.driverName,
+                              driverPhone: t.driverPhone || '',
+                              vehicleType: t.vehicleType || prev.vehicleType,
+                            }));
+                          }}
+                          className={`btn-press px-3 py-1 rounded-full text-[11px] font-mono font-semibold border ${
+                            picked
+                              ? 'bg-[#16161d] border-[#16161d] text-white'
+                              : 'bg-[#f5f2ec] border-[#16161d]/10 text-[#2a2a33] hover:bg-white'
+                          }`}
+                        >
+                          {t.plateNumber} · {t.driverName.split(' ')[0]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div className="sm:col-span-4 space-y-1">
+                    <label className="block text-xs font-medium text-[#334155]">
+                      Truck plate *
+                    </label>
+                    <SearchableSelect
+                      required
+                      uppercase
+                      mono
+                      options={truckDropdownOptions}
+                      value={form.plateNumber}
+                      placeholder="MH-12-TR-9088"
+                      onInputChange={(val) =>
+                        setForm((prev) => ({ ...prev, plateNumber: val }))
+                      }
+                      onClear={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          plateNumber: '',
+                          driverName: '',
+                          driverPhone: '',
+                        }))
+                      }
+                      onSelect={(opt) => {
+                        const matched = TRUCK_TYPES.find(
+                          (c) => c.vehicleType === opt.truck.vehicleType
+                        );
+                        if (matched) setSelectedDockType(matched.dockType);
+                        setForm((prev) => ({
+                          ...prev,
+                          plateNumber: opt.truck.plateNumber,
+                          driverName: opt.truck.driverName,
+                          driverPhone: opt.truck.driverPhone || '',
+                          vehicleType: opt.truck.vehicleType || prev.vehicleType,
+                        }));
+                      }}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3 space-y-1">
+                    <label className="block text-xs font-medium text-[#334155]">
+                      Driver *
+                    </label>
+                    <input
+                      required
+                      value={form.driverName}
+                      onChange={(e) =>
+                        setForm({ ...form, driverName: e.target.value })
+                      }
+                      placeholder="Suresh Patil"
+                      className="w-full min-h-11 sm:min-h-0 rounded-[8px] border border-[#CBD5E1] bg-white px-3 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-5 flex items-end gap-2">
+                    <div className="flex-1 space-y-1 min-w-0">
+                      <label className="block text-xs font-medium text-[#334155]">
+                        PO / Challan # <span className="text-[#8b8b97] font-normal">(auto if blank)</span>
+                      </label>
+                      <SearchableSelect
+                        uppercase
+                        mono
+                        options={challanDropdownOptions}
+                        value={form.poNumber}
+                        placeholder="CH-9042"
+                        onInputChange={(val) =>
+                          setForm((prev) => ({ ...prev, poNumber: val }))
+                        }
+                        onClear={() =>
+                          setForm((prev) => ({ ...prev, poNumber: '' }))
+                        }
+                        onSelect={(opt) =>
+                          setForm((prev) => ({ ...prev, poNumber: opt.poNumber }))
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          poNumber: `CH-${Math.floor(1000 + Math.random() * 9000)}`,
+                        }))
+                      }
+                      className="btn-press min-h-11 sm:min-h-0 px-3 py-2.5 rounded-[8px] bg-[#F4F7FA] border border-[#CBD5E1] hover:bg-[#E2E8F0] text-xs font-semibold text-[#334155] shrink-0"
+                    >
+                      Auto
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm({
+                      plateNumber: '',
+                      driverName: '',
+                      driverPhone: '',
+                      vehicleType: '20ft Container',
+                      poNumber: '',
+                    });
+                    setLastCreated(null);
+                  }}
+                  className="text-xs font-semibold text-[#64748B] hover:text-[#0F172A]"
+                >
+                  Clear form
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || !selectedHourIso}
+                  className="btn-press w-full sm:w-auto min-h-11 px-6 py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-sm font-medium shadow-[0_12px_24px_-12px_rgba(22,22,29,0.5)] disabled:opacity-50"
+                >
+                  {submitting
+                    ? 'Confirming...'
+                    : 'Confirm Appointment & Get Pass'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* Right 5 cols: Instant Pass Card (when booked) + Real Leaflet Map */}
+          <div className="lg:col-span-5 min-w-0 space-y-5">
+            {lastCreated && (
+              <div className="animate-banner-enter rounded-[28px] bg-[#16161d] text-white p-5 sm:p-6 space-y-4 shadow-[0_30px_60px_-28px_rgba(22,22,29,0.6)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A7F3D0]">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Appointment Confirmed
+                  </span>
+                  <span className="font-mono text-xs font-bold bg-white/15 px-2.5 py-0.5 rounded-full">
+                    {lastCreated.bayId?.bayCode || 'Assigned Bay'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <div>
+                    <span className="block text-[10px] font-mono uppercase text-[#BFDBFE]">
+                      4-Digit Gate Pass
+                    </span>
+                    <span className="font-mono text-3xl sm:text-4xl font-bold tracking-widest">
+                      {lastCreated.gatePassCode}
+                    </span>
+                  </div>
+                  <div className="sm:text-right text-xs text-[#E2E8F0] min-w-0">
+                    <p className="font-mono font-bold truncate">
+                      {lastCreated.plateNumber}
+                    </p>
+                    <p className="truncate">{lastCreated.driverName}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPass(lastCreated)}
+                    className="btn-press flex-1 min-w-[100px] py-2 px-3 rounded-full bg-white text-[#16161d] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                  >
+                    {copiedId === lastCreated._id ? (
+                      <Check className="w-3.5 h-3.5 text-[#16a34a]" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    {copiedId === lastCreated._id ? 'Copied!' : 'Copy Pass'}
+                  </button>
+                  <a
+                    href={getWhatsAppUrl(lastCreated)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-press flex-1 min-w-[110px] py-2 px-3 rounded-full bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    WhatsApp
+                  </a>
+                  {lastCreated.driverToken && (
+                    <a
+                      href={`/pass/${lastCreated.driverToken}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-press flex-1 min-w-[100px] py-2 px-3 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Driver Link
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <WarehouseMap
+              warehouse={currentWarehouse}
+              trucks={trackingData.trucks}
+              title={currentWarehouse?.name || 'Facility Map'}
+              heightClass="h-60 sm:h-72 lg:h-80"
+              compact
+            />
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 2: MY APPOINTMENTS */}
+      {activeNav === 'deliveries' && (
+        <section className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-semibold text-[#16161d]">
+                Scheduled Appointments
+              </h3>
+              <p className="text-xs text-[#4f4f5c] mt-0.5">
+                Share the 4-digit Gate Pass or Driver Link with your driver
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveNav('book')}
+              className="btn-press min-h-10 px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New Appointment
+            </button>
+          </div>
+
+          {bookings.length === 0 ? (
+            <div className="p-10 text-center text-sm text-[#64748B]">
+              No appointments booked yet.
+            </div>
+          ) : (
+            <>
+              {/* Mobile responsive card list */}
+              <div className="md:hidden p-4 space-y-3">
+                {bookings.map((b) => (
+                  <div
+                    key={b._id}
+                    className="rounded-[20px] bg-[#f5f2ec]/75 ring-1 ring-[#16161d]/[0.06] p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {b.gatePassCode && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#fdf4ec] border border-[#f0d2bd] text-[#8a3f14] font-mono text-xs font-bold tabular-nums">
+                              PIN {b.gatePassCode}
+                            </span>
+                          )}
+                          <StatusBadge status={b.status} />
+                        </div>
+                        <p className="font-mono text-sm font-bold text-[#16161d] truncate">
+                          {b.plateNumber}{' '}
+                          <span className="text-[#8b8b97] font-normal">·</span>{' '}
+                          {b.bayId?.bayCode || '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[#16161d]/[0.06]">
+                      <div className="min-w-0">
+                        <span className="block text-[10px] uppercase tracking-wider text-[#6e6e7a]">
+                          Driver &amp; PO
+                        </span>
+                        <p className="font-medium text-[#16161d] truncate">
+                          {b.driverName}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#4f4f5c] truncate">
+                          {b.poNumber || '—'}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-[10px] uppercase tracking-wider text-[#6e6e7a]">
+                          Window
+                        </span>
+                        <p className="font-medium text-[#16161d] tabular-nums">
+                          {formatLocalDate(b.slotStart)}
+                        </p>
+                        <p className="text-[11px] text-[#4f4f5c] tabular-nums">
+                          {formatLocalHourWindow(b.slotStart, b.slotEnd)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-[#16161d]/[0.06]">
+                      {b.gatePassCode && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPass(b)}
+                            className="btn-press inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#16161d]/10 bg-white text-xs font-semibold text-[#16161d]"
+                          >
+                            {copiedId === b._id ? (
+                              <Check className="w-3.5 h-3.5 text-[#059669]" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            {copiedId === b._id ? 'Copied' : 'Copy'}
+                          </button>
+                          <a
+                            href={getWhatsAppUrl(b)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-press inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#DCFCE7] border border-[#16a34a]/25 text-xs font-semibold text-[#15803d]"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            WhatsApp
+                          </a>
+                        </>
+                      )}
+                      {b.driverToken && (
+                        <a
+                          href={`/pass/${b.driverToken}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn-press inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#B3D4FF] bg-[#E6F0FF] text-xs font-semibold text-[#0052CC]"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          Pass
+                        </a>
+                      )}
+                      {(b.status === 'REQUESTED' || b.status === 'APPROVED') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openRescheduleModal(b)}
+                            className="btn-press inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#f0d2bd] bg-[#fdf4ec] text-xs font-semibold text-[#8a3f14]"
+                          >
+                            <CalendarClock className="w-3.5 h-3.5" />
+                            Reschedule
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(b)}
+                            className="btn-press px-3 py-1.5 rounded-full border border-[#16161d]/10 bg-white text-xs font-semibold text-[#16161d]"
+                          >
+                            Swap
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === b._id}
+                            onClick={() => handleCancelBooking(b._id)}
+                            className="btn-press px-3 py-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] text-xs font-semibold text-[#991B1B] disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="bg-[#F4F7FA] border-b border-[#DCE3EC]">
+                      <th className="px-4 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                        Gate Pass
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                        Truck &amp; Bay
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                        Driver &amp; PO #
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                        Window
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
+                        Status
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider text-right">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9]">
+                    {bookings.map((b) => (
+                      <tr
+                        key={b._id}
+                        className="hover:bg-[#F8FAFC] transition-colors"
+                      >
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          {b.gatePassCode ? (
+                            <span className="px-2.5 py-1 rounded-full bg-[#fdf4ec] border border-[#f0d2bd] text-[#8a3f14] font-mono text-xs font-bold tabular-nums">
+                              {b.gatePassCode}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-3 py-3.5 font-mono text-sm font-semibold text-[#0F172A] whitespace-nowrap">
+                          {b.plateNumber}{' '}
+                          <span className="text-[#94A3B8] font-normal">·</span>{' '}
+                          {b.bayId?.bayCode || '—'}
+                        </td>
+                        <td className="px-3 py-3.5">
+                          <div className="text-sm font-medium text-[#0F172A]">
+                            {b.driverName}
+                          </div>
+                          <div className="font-mono text-xs text-[#64748B]">
+                            {b.poNumber}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5 text-xs text-[#64748B] tabular-nums whitespace-nowrap">
+                          <div className="font-medium text-[#0F172A]">
+                            {formatLocalDate(b.slotStart)}
+                          </div>
+                          <div>
+                            {formatLocalHourWindow(b.slotStart, b.slotEnd)}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5 whitespace-nowrap">
+                          <StatusBadge status={b.status} />
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap space-x-1.5">
+                          {b.gatePassCode && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyPass(b)}
+                                className="btn-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#DCE3EC] bg-white hover:bg-[#F4F7FA] text-xs font-semibold text-[#0F172A]"
+                              >
+                                {copiedId === b._id ? (
+                                  <Check className="w-3.5 h-3.5 text-[#059669]" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                                {copiedId === b._id ? 'Copied' : 'Copy'}
+                              </button>
+                              <a
+                                href={getWhatsAppUrl(b)}
+                                target="_blank"
+                                rel="noreferrer"
+                                title="Share Gate Pass on WhatsApp"
+                                className="btn-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#DCFCE7] border border-[#16a34a]/25 text-xs font-semibold text-[#15803d]"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                WA
+                              </a>
+                            </>
+                          )}
+                          {b.driverToken && (
+                            <a
+                              href={`/pass/${b.driverToken}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#B3D4FF] bg-[#E6F0FF] text-xs font-semibold text-[#0052CC]"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              Pass
+                            </a>
+                          )}
+                          {(b.status === 'REQUESTED' ||
+                            b.status === 'APPROVED') && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openRescheduleModal(b)}
+                                className="btn-press inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#f0d2bd] bg-[#fdf4ec] text-xs font-semibold text-[#8a3f14]"
+                              >
+                                <CalendarClock className="w-3.5 h-3.5" />
+                                Shift
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(b)}
+                                className="btn-press px-2.5 py-1.5 rounded-full border border-[#DCE3EC] bg-white hover:bg-[#F4F7FA] text-xs font-semibold text-[#0F172A]"
+                              >
+                                Swap
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === b._id}
+                                onClick={() => handleCancelBooking(b._id)}
+                                className="btn-press px-2.5 py-1.5 rounded-full border border-[#FECACA] bg-[#FEF2F2] text-xs font-semibold text-[#991B1B] disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {pagination.totalPages > 1 && (
+                <div className="px-5 py-3.5 border-t border-[#DCE3EC] flex items-center justify-between text-xs text-[#64748B]">
+                  <span>
+                    Page {pagination.page} of {pagination.totalPages}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => p - 1)}
+                      className="btn-press px-3 py-1.5 rounded-[6px] border border-[#DCE3EC] bg-white font-semibold disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={page >= pagination.totalPages}
+                      onClick={() => setPage((p) => p + 1)}
+                      className="btn-press px-3 py-1.5 rounded-[6px] border border-[#DCE3EC] bg-white font-semibold disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 3: SAVED FLEET */}
+      {activeNav === 'fleet' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+          <section className="lg:col-span-8 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07]">
+              <h3 className="font-display text-base font-semibold text-[#16161d]">
+                Registered Trucks &amp; Drivers
+              </h3>
+              <p className="text-xs text-[#4f4f5c] mt-0.5">
+                Saved trucks appear as 1-tap chips when booking a slot.
+              </p>
+            </div>
+            {savedTrucks.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[#4f4f5c]">
+                No trucks saved yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#16161d]/[0.06]">
+                {savedTrucks.map((t) => (
+                  <div
+                    key={t._id}
+                    className="px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-white/60 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-sm font-bold text-[#16161d] truncate">
+                        {t.plateNumber}
+                      </p>
+                      <p className="text-xs text-[#4f4f5c] mt-0.5 truncate">
+                        {t.driverName}
+                        {t.driverPhone ? ` · ${t.driverPhone}` : ''} ·{' '}
+                        <span className="font-medium text-[#16161d]">
+                          {t.vehicleType}
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${t.plateNumber}`}
+                      disabled={busyId === t._id}
+                      onClick={() => handleDeleteTruck(t._id)}
+                      className="btn-press shrink-0 p-2 rounded-full border border-[#16161d]/10 bg-white/80 text-[#6e6e7a] hover:text-[#DC2626] hover:bg-[#FEF2F2]"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="lg:col-span-4 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            <h3 className="font-display text-base font-semibold text-[#16161d]">
+              Add Truck
+            </h3>
+            <form onSubmit={handleAddTruck} className="space-y-3">
+              <input
+                required
+                value={newTruck.plateNumber}
+                onChange={(e) =>
+                  setNewTruck({
+                    ...newTruck,
+                    plateNumber: e.target.value.toUpperCase(),
+                  })
+                }
+                placeholder="Truck Plate (e.g. MH-12-TR-9088)"
+                className="w-full rounded-[8px] border border-[#CBD5E1] px-3 py-2 font-mono text-sm uppercase"
+              />
+              <input
+                required
+                value={newTruck.driverName}
+                onChange={(e) =>
+                  setNewTruck({ ...newTruck, driverName: e.target.value })
+                }
+                placeholder="Driver Name"
+                className="w-full rounded-[8px] border border-[#CBD5E1] px-3 py-2 text-sm"
+              />
+              <input
+                value={newTruck.driverPhone}
+                onChange={(e) =>
+                  setNewTruck({ ...newTruck, driverPhone: e.target.value })
+                }
+                placeholder="Driver Phone (optional)"
+                className="w-full rounded-[8px] border border-[#CBD5E1] px-3 py-2 text-sm"
+              />
+              <select
+                value={newTruck.vehicleType}
+                onChange={(e) =>
+                  setNewTruck({ ...newTruck, vehicleType: e.target.value })
+                }
+                className="w-full rounded-[8px] border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+              >
+                {TRUCK_TYPES.map((c) => (
+                  <option key={c.dockType} value={c.vehicleType}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                disabled={savingTruck}
+                className="btn-press w-full py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium"
+              >
+                {savingTruck ? 'Saving...' : 'Save Truck'}
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {/* Reschedule Slot Modal */}
+      {rescheduleTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#16161d]/50 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRescheduleTarget(null);
+          }}
+        >
+          <div className="bg-white/95 backdrop-blur-xl rounded-[28px] ring-1 ring-white max-w-md w-full p-6 shadow-2xl animate-modal-enter space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#16161d]">
+                  Reschedule Slot
+                </h3>
+                <p className="text-xs text-[#4f4f5c]">
+                  {rescheduleTarget.plateNumber} · {rescheduleTarget.driverName}
+                </p>
+              </div>
+              <button type="button" onClick={() => setRescheduleTarget(null)}>
+                <X className="w-5 h-5 text-[#64748B]" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRescheduleSubmit} className="space-y-4">
+              <div className="flex items-center gap-2">
+                {[
+                  { label: 'Today', val: todayStr },
+                  { label: 'Tomorrow', val: tomorrowStr },
+                ].map((d) => (
+                  <button
+                    key={d.val}
+                    type="button"
+                    onClick={() => {
+                      setRescheduleDate(d.val);
+                      const whId =
+                        rescheduleTarget.warehouseId?._id ||
+                        warehouseId ||
+                        warehouses[0]?._id;
+                      loadRescheduleSlots(
+                        whId,
+                        d.val,
+                        rescheduleTarget.bayId?.dockType || 'STANDARD'
+                      );
+                    }}
+                    className={`btn-press px-3.5 py-1.5 rounded-full text-xs font-semibold ${
+                      rescheduleDate === d.val
+                        ? 'bg-[#16161d] text-white'
+                        : 'bg-[#f5f2ec] text-[#4f4f5c]'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+
+              {loadingReschedule ? (
+                <p className="text-xs text-[#4f4f5c] py-4 text-center">
+                  Loading open slots...
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+                  {rescheduleOptions.map((slot) => {
+                    const active = rescheduleSlotIso === slot.slotStart;
+                    const full = slot.openCount === 0;
+                    return (
+                      <button
+                        key={slot.slotStart}
+                        type="button"
+                        disabled={full}
+                        onClick={() => setRescheduleSlotIso(slot.slotStart)}
+                        className={`btn-press p-2 rounded-[14px] border text-left disabled:opacity-40 ${
+                          active
+                            ? 'bg-[#16161d] border-[#16161d] text-white'
+                            : 'bg-[#f5f2ec]/80 border-[#16161d]/[0.08] text-[#16161d] hover:bg-white'
+                        }`}
+                      >
+                        <div className="font-mono text-xs font-bold tabular-nums">
+                          {slot.startLabel}
+                        </div>
+                        <div
+                          className={`text-[10px] font-semibold ${
+                            active
+                              ? 'text-[#f7dcb8]'
+                              : full
+                              ? 'text-[#8b8b97]'
+                              : 'text-[#16a34a]'
+                          }`}
+                        >
+                          {full ? 'Full' : `${slot.openCount} open`}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRescheduleTarget(null)}
+                  className="px-4 py-2 rounded-full border border-[#16161d]/10 text-xs font-semibold text-[#4f4f5c]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || !rescheduleSlotIso}
+                  className="btn-press px-5 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium disabled:opacity-50"
+                >
+                  {submitting ? 'Moving...' : 'Move Appointment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Swap Truck Modal */}
+      {editTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditTarget(null);
+          }}
+        >
+          <div className="bg-white rounded-[12px] border border-[#DCE3EC] max-w-md w-full p-6 shadow-xl animate-modal-enter">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#0F172A]">
+                  Swap Truck
+                </h3>
+                <p className="text-xs text-[#64748B]">
+                  {editTarget.bayId?.bayCode} ·{' '}
+                  {formatLocalHourWindow(
+                    editTarget.slotStart,
+                    editTarget.slotEnd
+                  )}
+                </p>
+              </div>
+              <button type="button" onClick={() => setEditTarget(null)}>
+                <X className="w-5 h-5 text-[#64748B]" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateVehicle} className="space-y-3">
+              <SearchableSelect
+                required
+                uppercase
+                mono
+                options={truckDropdownOptions}
+                value={editForm.plateNumber}
+                placeholder="Truck Plate *"
+                onInputChange={(val) =>
+                  setEditForm((prev) => ({ ...prev, plateNumber: val }))
+                }
+                onClear={() =>
+                  setEditForm((prev) => ({
+                    ...prev,
+                    plateNumber: '',
+                    driverName: '',
+                  }))
+                }
+                onSelect={(opt) =>
+                  setEditForm((prev) => ({
+                    ...prev,
+                    plateNumber: opt.truck.plateNumber,
+                    driverName: opt.truck.driverName,
+                    driverPhone: opt.truck.driverPhone || '',
+                    vehicleType: opt.truck.vehicleType || prev.vehicleType,
+                  }))
+                }
+              />
+              <input
+                required
+                value={editForm.driverName}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, driverName: e.target.value })
+                }
+                placeholder="Driver Name *"
+                className="w-full rounded-[8px] border border-[#CBD5E1] px-3 py-2.5 text-sm"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(null)}
+                  className="px-4 py-2 rounded-[8px] border border-[#DCE3EC] text-xs font-semibold text-[#475569]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="btn-press px-5 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium"
+                >
+                  {submitting ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </AppShellLayout>
+  );
+}

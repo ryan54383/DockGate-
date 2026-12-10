@@ -1,0 +1,52 @@
+{
+  "warehouse": {
+    "code": "WH-NORTH-01",
+    "name": "North Regional Distribution Hub",
+    "address": "4500 Logistics Parkway, Bhiwandi Hub",
+    "location": {
+      "lat": 19.2813,
+      "lng": 73.0483
+    },
+    "timezone": "Asia/Kolkata",
+    "operatingHours": {
+      "startHour": 6,
+      "endHour": 22
+    }
+  },
+  "bays": [
+    { "bayCode": "BAY-01", "name": "North Dock 1", "dockType": "STANDARD", "maxWeightKg": 28000, "status": "ACTIVE" },
+    { "bayCode": "BAY-02", "name": "North Dock 2", "dockType": "STANDARD", "maxWeightKg": 28000, "status": "ACTIVE" },
+    { "bayCode": "BAY-03", "name": "Cold Chain A", "dockType": "REFRIGERATED", "maxWeightKg": 24000, "status": "ACTIVE" },
+    { "bayCode": "BAY-04", "name": "Cold Chain B", "dockType": "REFRIGERATED", "maxWeightKg": 24000, "status": "ACTIVE" },
+    { "bayCode": "BAY-05", "name": "Heavy Flatbed 1", "dockType": "FLATBED", "maxWeightKg": 40000, "status": "ACTIVE" },
+    { "bayCode": "BAY-06", "name": "Heavy Flatbed 2", "dockType": "FLATBED", "maxWeightKg": 40000, "status": "ACTIVE" },
+    { "bayCode": "BAY-07", "name": "Hazmat Containment", "dockType": "HAZMAT", "maxWeightKg": 20000, "status": "ACTIVE" },
+    { "bayCode": "BAY-08", "name": "Overflow Dock 8", "dockType": "STANDARD", "maxWeightKg": 25000, "status": "ACTIVE" }
+  ],
+  "users": [
+    {
+      "email": "supervisor@dockgate.local",
+      "name": "Elena Vance",
+      "role": "supervisor",
+      "companyName": "DockGate Operations"
+    },
+    {
+      "email": "guard@dockgate.local",
+      "name": "Marcus Cole",
+      "role": "guard",
+      "companyName": "DockGate Security"
+    },
+    {
+      "email": "supplier1@acme-logistics.local",
+      "name": "Priya Nair",
+      "role": "supplier",
+      "companyName": "Acme Logistics Ltd."
+    },
+    {
+      "email": "supplier2@veridian-freight.local",
+      "name": "Liam Mercer",
+      "role": "supplier",
+      "companyName": "Veridian Freight Co."
+    }
+  ]
+}
