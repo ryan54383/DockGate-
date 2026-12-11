@@ -15,25 +15,30 @@ export default function BrandMark({ size = 28, className = '' }) {
       </defs>
       {/* Rounded squircle container */}
       <rect width="32" height="32" rx="8.5" fill="url(#dg-mark-bg)" />
-      {/* Dock gate portal arch */}
+      {/* Warehouse pitched roof & walls */}
       <path
-        d="M8.5 23.5V12.5C8.5 10.29 10.29 8.5 12.5 8.5H19.5C21.71 8.5 23.5 10.29 23.5 12.5V23.5"
+        d="M6.5 13.5L16 7.5L25.5 13.5V23.5H6.5V13.5Z"
         fill="none"
         stroke="#f5f2ec"
-        strokeWidth="2.1"
-        strokeLinecap="round"
+        strokeWidth="1.9"
+        strokeLinejoin="round"
       />
-      {/* Loading bay apron & dock lane */}
-      <path
-        d="M12.5 23.5V16.5C12.5 15.4 13.4 14.5 14.5 14.5H17.5C18.6 14.5 19.5 15.4 19.5 16.5V23.5"
+      {/* Loading bay door */}
+      <rect
+        x="11.5"
+        y="15.5"
+        width="9"
+        height="8"
+        rx="1"
         fill="none"
         stroke="#f7dcb8"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        opacity="0.88"
+        strokeWidth="1.6"
       />
-      {/* Live bay status beacon */}
-      <circle cx="24" cy="8.5" r="2.6" fill="#e8862a" />
+      {/* Roll-up door slats */}
+      <line x1="12.5" y1="18.2" x2="19.5" y2="18.2" stroke="#f7dcb8" strokeWidth="1.3" />
+      <line x1="12.5" y1="20.8" x2="19.5" y2="20.8" stroke="#f7dcb8" strokeWidth="1.3" />
+      {/* Amber status beacon */}
+      <circle cx="24" cy="8.5" r="2.4" fill="#e8862a" />
     </svg>
   );
 }
