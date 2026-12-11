@@ -74,6 +74,14 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index(
+  { staffId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { staffId: { $type: 'string', $gt: '' } },
+  }
+);
+
 userSchema.pre('validate', function (next) {
   if (
     (this.role === ROLES.GUARD || this.role === ROLES.SUPERVISOR) &&

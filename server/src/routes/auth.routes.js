@@ -162,6 +162,14 @@ router.post(
           'INVALID_STAFF_ID'
         );
       }
+      const takenStaff = await User.findOne({ staffId: cleanId }).lean();
+      if (takenStaff) {
+        throw new AppError(
+          409,
+          `Staff ID ${cleanId} is already assigned to another account. Please use an unassigned ID.`,
+          'STAFF_ID_IN_USE'
+        );
+      }
       const wh =
         (data.warehouseCode
           ? await Warehouse.findOne({ code: data.warehouseCode.toUpperCase() })
@@ -289,6 +297,17 @@ router.post(
           400,
           'Enter a valid Supervisor Manager ID (SUP01 or SUP02)',
           'INVALID_STAFF_ID'
+        );
+      }
+      const takenStaff = await User.findOne({
+        staffId: cleanId,
+        _id: { $ne: user._id },
+      }).lean();
+      if (takenStaff) {
+        throw new AppError(
+          409,
+          `Staff ID ${cleanId} is already assigned to another account. Please use an unassigned ID.`,
+          'STAFF_ID_IN_USE'
         );
       }
       const wh =

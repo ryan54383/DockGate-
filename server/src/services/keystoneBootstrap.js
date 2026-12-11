@@ -101,72 +101,36 @@ export async function ensureKeystoneRoster() {
     ]);
   }
 
-  // Ensure 2 Supervisors (SUP01..SUP02) + 20 Gate Guards (GRD01..GRD20)
-  const staffSpecs = [];
-  for (let i = 1; i <= 2; i += 1) {
-    const id = `SUP${String(i).padStart(2, '0')}`;
-    const email = `${id.toLowerCase()}@${FIRM_DOMAIN}`;
-    staffSpecs.push({
-      email,
-      password: email,
-      name: `Keystone Supervisor ${String(i).padStart(2, '0')}`,
-      role: ROLES.SUPERVISOR,
-      companyName: 'Keystone Cargo',
-      warehouseId: warehouse._id,
-      fleetVerified: true,
-    });
-  }
-  for (let i = 1; i <= 20; i += 1) {
-    const id = `GRD${String(i).padStart(2, '0')}`;
-    const email = `${id.toLowerCase()}@${FIRM_DOMAIN}`;
-    staffSpecs.push({
-      email,
-      password: email,
-      name: `Keystone Guard ${String(i).padStart(2, '0')}`,
-      role: ROLES.GUARD,
-      companyName: 'Keystone Cargo Security',
-      warehouseId: warehouse._id,
-      fleetVerified: true,
-    });
-  }
-
-  const existingEmails = new Set(
-    (
-      await User.find({ email: { $in: staffSpecs.map((s) => s.email) } })
-        .select('email')
-        .lean()
-    ).map((u) => u.email)
-  );
-
-  const missing = staffSpecs.filter((spec) => !existingEmails.has(spec.email));
-  if (missing.length > 0) {
-    const docs = await Promise.all(
-      missing.map(async (spec) => ({
-        email: spec.email,
-        passwordHash: await User.hashPassword(spec.password),
-        name: spec.name,
-        role: spec.role,
-        companyName: spec.companyName,
-        warehouseId: spec.warehouseId,
-        fleetVerified: true,
-      }))
-    );
-    await User.insertMany(docs, { ordered: false }).catch(() => {});
-  }
-
-  // Remove legacy .local demo users so only real registered accounts + Keystone staff exist
+  // Remove any legacy .local demo users and old auto-seeded @keystonecargo.in placeholder accounts
+  // so every Supervisor, Gate Guard, and Supplier is created dynamically on sign-up / Google onboarding.
   const legacyDemoEmails = [
     'supervisor@dockgate.local',
     'guard@dockgate.local',
     'supplier1@acme-logistics.local',
     'supplier2@veridian-freight.local',
   ];
-  const legacyUsers = await User.find({ email: { $in: legacyDemoEmails } })
+  const hardcodedStaffEmails = [];
+  for (let i = 1; i <= 2; i += 1) {
+    hardcodedStaffEmails.push(`sup${String(i).padStart(2, '0')}@${FIRM_DOMAIN}`);
+  }
+  for (let i = 1; i <= 20; i += 1) {
+    hardcodedStaffEmails.push(`grd${String(i).padStart(2, '0')}@${FIRM_DOMAIN}`);
+  }
+
+  const staleUsers = await User.find({
+    email: { $in: [...legacyDemoEmails, ...hardcodedStaffEmails] },
+  })
     .select('_id')
     .lean();
-  if (legacyUsers.length > 0) {
-    const legacyIds = legacyUsers.map((u) => u._id);
-    await Truck.deleteMany({ supplierId: { $in: legacyIds } }).catch(() => {});
-    await User.deleteMany({ _id: { $in: legacyIds } }).catch(() => {});
+  if (staleUsers.length > 0) {
+    const staleIds = staleUsers.map((u) => u._id);
+    await Truck.deleteMany({ supplierId: { $in: staleIds } }).catch(() => {});
+    await User.deleteMany({ _id: { $in: staleIds } }).catch(() => {});
   }
+
+  // Replace any legacy "(Lead Driver)" truck driver names with a neutral dedicated driver name
+  await Truck.updateMany(
+    { driverName: /\(Lead Driver\)/i },
+    { $set: { driverName: 'Rajesh Kumar' } }
+  ).catch(() => {});
 }
