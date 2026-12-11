@@ -4,24 +4,6 @@ import { ArrowLeft } from 'lucide-react';
 import BrandMark from '../components/BrandMark.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const QUICK_SWITCH = [
-  {
-    label: 'Supervisor',
-    email: 'SUP01@KEYSTONECARGO.IN',
-    password: 'sup01@keystonecargo.in',
-  },
-  {
-    label: 'Guard',
-    email: 'GRD01@KEYSTONECARGO.IN',
-    password: 'grd01@keystonecargo.in',
-  },
-  {
-    label: 'Supplier',
-    email: 'supplier1@acme-logistics.local',
-    password: 'DockGate123!',
-  },
-];
-
 const ROLES = [
   { id: 'supplier', label: 'Supplier' },
   { id: 'guard', label: 'Gate Guard' },
@@ -93,18 +75,6 @@ export default function LoginPage({
     }
   }
 
-  async function quickLogin(acct) {
-    setError('');
-    setSubmitting(true);
-    try {
-      await login(acct.email, acct.password);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   const isRegistering = verifyOnly || mode === 'register';
 
   return (
@@ -149,40 +119,6 @@ export default function LoginPage({
                 : 'Select your role and verify your credentials.'}
             </p>
           </div>
-
-          {/* Google Sign-In */}
-          {!verifyOnly && hasGoogleClient && (
-            <div className="space-y-4">
-              <div className="flex justify-center">
-                <GoogleLogin
-                  onSuccess={async (cred) => {
-                    setError('');
-                    setSubmitting(true);
-                    try {
-                      await googleLogin(cred.credential);
-                    } catch (err) {
-                      setError(err.message);
-                    } finally {
-                      setSubmitting(false);
-                    }
-                  }}
-                  onError={() =>
-                    setError('Google Sign-In failed. Please try again.')
-                  }
-                  shape="rectangular"
-                  theme="outline"
-                  size="large"
-                  width="390"
-                  text={mode === 'register' ? 'signup_with' : 'continue_with'}
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="h-px flex-1 bg-[#dedad0]" />
-                <span className="text-[11px] text-[#7c7a72]">or</span>
-                <span className="h-px flex-1 bg-[#dedad0]" />
-              </div>
-            </div>
-          )}
 
           {error && (
             <div
@@ -406,6 +342,40 @@ export default function LoginPage({
             </button>
           </form>
 
+          {/* Google Sign-In (below form fields) */}
+          {!verifyOnly && hasGoogleClient && (
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-[#dedad0]" />
+                <span className="text-[11px] text-[#7c7a72]">or</span>
+                <span className="h-px flex-1 bg-[#dedad0]" />
+              </div>
+              <div className="flex justify-center">
+                <GoogleLogin
+                  onSuccess={async (cred) => {
+                    setError('');
+                    setSubmitting(true);
+                    try {
+                      await googleLogin(cred.credential);
+                    } catch (err) {
+                      setError(err.message);
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  onError={() =>
+                    setError('Google Sign-In failed. Please try again.')
+                  }
+                  shape="rectangular"
+                  theme="outline"
+                  size="large"
+                  width="390"
+                  text={mode === 'register' ? 'signup_with' : 'continue_with'}
+                />
+              </div>
+            </div>
+          )}
+
           {/* Clean Mode Switch Link */}
           <div className="text-center text-xs text-[#5c5c66]">
             {verifyOnly ? (
@@ -448,28 +418,9 @@ export default function LoginPage({
           </div>
         </div>
 
-        {/* Quiet Demo Switch Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7c7a72] border-t border-[#e5e1d8] pt-4">
-          {!verifyOnly ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span>Try demo:</span>
-              {QUICK_SWITCH.map((acct, i) => (
-                <span key={acct.email} className="inline-flex items-center gap-2">
-                  {i > 0 && <span aria-hidden="true">·</span>}
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => quickLogin(acct)}
-                    className="font-medium text-[#3b3b44] hover:text-[#16161d] hover:underline disabled:opacity-50"
-                  >
-                    {acct.label}
-                  </button>
-                </span>
-              ))}
-            </div>
-          ) : (
-            <span>Keystone Cargo · WH-KEYSTONE-01</span>
-          )}
+        {/* Minimal Footer */}
+        <div className="flex items-center justify-between text-xs text-[#7c7a72] border-t border-[#e5e1d8] pt-4">
+          <span>Keystone Cargo</span>
           <span className="font-mono text-[11px]">© 2026 DockGate</span>
         </div>
       </div>
