@@ -1291,92 +1291,60 @@ export default function SupervisorDashboard() {
               </div>
             ) : (
               <>
-                {/* Mobile responsive card list */}
-                <div className="md:hidden p-4 space-y-3">
-                  {filteredEvents.map((ev) => (
-                    <div
-                      key={ev._id}
-                      className="rounded-[20px] bg-[#f5f2ec]/75 ring-1 ring-[#16161d]/[0.06] p-4 space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-[#16161d]">
-                            {ev.bookingId?.plateNumber || '—'}
-                          </span>
-                          {ev.bayId?.bayCode && (
-                            <span className="px-2 py-0.5 rounded-md bg-white border border-[#16161d]/10 font-mono text-[11px] font-semibold text-[#4f4f5c]">
-                              {ev.bayId.bayCode}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-[#4f4f5c] tabular-nums">
-                          {formatLocalDateTime(ev.occurredAt)}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <StatusBadge status={ev.fromStatus} />
-                        <span className="text-[#8b8b97] text-xs">→</span>
-                        <StatusBadge status={ev.toStatus} />
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#16161d]/[0.06] text-xs text-[#4f4f5c]">
-                        <span>{ev.note || '—'}</span>
-                        <span className="text-[11px] text-[#6e6e7a]">
-                          {ev.actorId?.name || 'System (Auto)'}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="hidden md:block overflow-x-auto">
+                <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left">
                     <thead>
-                      <tr className="bg-[#f5f2ec]/60 border-b border-[#16161d]/[0.07]">
-                        <th className="px-5 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                      <tr className="bg-[#f5f2ec]/80 border-b border-[#16161d]/[0.1]">
+                        <th className="px-4 py-3 text-[11px] font-semibold text-[#4f4f5c] uppercase tracking-wider border-r border-[#16161d]/[0.07]">
                           Time
                         </th>
-                        <th className="px-3 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
-                          Truck &amp; Bay
+                        <th className="px-4 py-3 text-[11px] font-semibold text-[#4f4f5c] uppercase tracking-wider border-r border-[#16161d]/[0.07]">
+                          Truck
                         </th>
-                        <th className="px-3 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                        <th className="px-3 py-3 text-[11px] font-semibold text-[#4f4f5c] uppercase tracking-wider border-r border-[#16161d]/[0.07]">
+                          Bay
+                        </th>
+                        <th className="px-4 py-3 text-[11px] font-semibold text-[#4f4f5c] uppercase tracking-wider border-r border-[#16161d]/[0.07]">
                           Transition
                         </th>
-                        <th className="px-3 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                        <th className="px-4 py-3 text-[11px] font-semibold text-[#4f4f5c] uppercase tracking-wider border-r border-[#16161d]/[0.07]">
                           Note
                         </th>
-                        <th className="px-5 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                        <th className="px-4 py-3 text-[11px] font-semibold text-[#4f4f5c] uppercase tracking-wider">
                           User / Operator
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#16161d]/[0.06]">
+                    <tbody className="divide-y divide-[#16161d]/[0.08]">
                       {filteredEvents.map((ev) => (
                         <tr
                           key={ev._id}
-                          className="hover:bg-[#f5f2ec]/40 transition-colors"
+                          className="even:bg-[#f5f2ec]/30 hover:bg-[#f5f2ec]/60 transition-colors"
                         >
-                          <td className="px-5 py-3.5 text-xs font-medium text-[#16161d] tabular-nums whitespace-nowrap">
+                          <td className="px-4 py-3 text-xs font-medium text-[#16161d] tabular-nums whitespace-nowrap border-r border-[#16161d]/[0.07]">
                             {formatLocalDateTime(ev.occurredAt)}
                           </td>
-                          <td className="px-3 py-3.5 whitespace-nowrap">
-                            <span className="font-mono text-sm font-semibold text-[#16161d]">
-                              {ev.bookingId?.plateNumber || '—'}
-                            </span>
-                            {ev.bayId?.bayCode && (
-                              <span className="ml-2 px-2 py-0.5 rounded-md bg-[#f5f2ec] border border-[#16161d]/[0.08] font-mono text-[11px] font-semibold text-[#4f4f5c]">
+                          <td className="px-4 py-3 font-mono text-xs sm:text-sm font-semibold text-[#16161d] whitespace-nowrap border-r border-[#16161d]/[0.07]">
+                            {ev.bookingId?.plateNumber || '—'}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap border-r border-[#16161d]/[0.07]">
+                            {ev.bayId?.bayCode ? (
+                              <span className="px-2 py-0.5 rounded-md bg-[#f5f2ec] border border-[#16161d]/[0.08] font-mono text-[11px] font-semibold text-[#4f4f5c]">
                                 {ev.bayId.bayCode}
                               </span>
+                            ) : (
+                              '—'
                             )}
                           </td>
-                          <td className="px-3 py-3.5 whitespace-nowrap">
+                          <td className="px-4 py-3 whitespace-nowrap border-r border-[#16161d]/[0.07]">
                             <StatusBadge status={ev.fromStatus} />{' '}
                             <span className="text-[#8b8b97] mx-1">→</span>
                             <StatusBadge status={ev.toStatus} />
                           </td>
-                          <td className="px-3 py-3.5 text-xs text-[#4f4f5c]">
+                          <td className="px-4 py-3 text-xs text-[#4f4f5c] border-r border-[#16161d]/[0.07]">
                             {ev.note || '—'}
                           </td>
-                          <td className="px-5 py-3.5 text-xs text-[#4f4f5c] whitespace-nowrap">
+                          <td className="px-4 py-3 text-xs text-[#4f4f5c] whitespace-nowrap">
                             {ev.actorId?.name
                               ? `${ev.actorId.name} (${ev.actorRole || ev.actorId.role || 'staff'})`
                               : 'System (Auto)'}
