@@ -43,6 +43,61 @@ const TRUCK_TYPES = [
   { dockType: 'HAZMAT', vehicleType: 'Hazmat Tanker', label: 'Hazmat' },
 ];
 
+const DISPATCH_FLEET = [
+  {
+    id: 'fleet-1',
+    dockType: 'STANDARD',
+    vehicleType: '20ft Container',
+    label: 'Standard 20ft',
+    plateNumber: 'KA-01-HG-4421',
+    image: '/img/dockgate/supplier.jpg',
+    accent: 'from-amber-500/20 to-orange-500/10',
+    drivers: [
+      { name: 'Rajesh Kumar', phone: '+91-9876543210' },
+      { name: 'Suresh Patil', phone: '+91-9823011402' },
+    ],
+  },
+  {
+    id: 'fleet-2',
+    dockType: 'REFRIGERATED',
+    vehicleType: 'Refrigerated',
+    label: 'Cold / Reefer',
+    plateNumber: 'MH-12-TR-9088',
+    image: '/img/dockgate/bays.jpg',
+    accent: 'from-sky-500/20 to-cyan-500/10',
+    drivers: [
+      { name: 'Vikram Singh', phone: '+91-9811122233' },
+      { name: 'Ramesh Yadav', phone: '+91-9811450291' },
+    ],
+  },
+  {
+    id: 'fleet-3',
+    dockType: 'FLATBED',
+    vehicleType: 'Flatbed',
+    label: 'Flatbed Trailer',
+    plateNumber: 'TN-09-FL-3310',
+    image: '/img/dockgate/gate.jpg',
+    accent: 'from-emerald-500/20 to-teal-500/10',
+    drivers: [
+      { name: 'Arjun Patel', phone: '+91-9822011223' },
+      { name: 'Manoj Tiwari', phone: '+91-9871223344' },
+    ],
+  },
+  {
+    id: 'fleet-4',
+    dockType: 'HAZMAT',
+    vehicleType: 'Hazmat Tanker',
+    label: 'Hazmat Tanker',
+    plateNumber: 'GJ-03-HZ-7740',
+    image: '/img/dockgate/yard.jpg',
+    accent: 'from-rose-500/20 to-amber-500/10',
+    drivers: [
+      { name: 'Deepak Verma', phone: '+91-9845099812' },
+      { name: 'Kiran Deshmukh', phone: '+91-9867123490' },
+    ],
+  },
+];
+
 export default function SupplierDashboard() {
   const [activeNav, setActiveNav] = useState('book');
   const [search, setSearch] = useState('');
@@ -53,6 +108,7 @@ export default function SupplierDashboard() {
   const [selectedHourIso, setSelectedHourIso] = useState('');
   const [selectedDockType, setSelectedDockType] = useState('STANDARD');
   const [selectedBayId, setSelectedBayId] = useState('');
+  const [selectedFleetId, setSelectedFleetId] = useState('fleet-1');
   const [bookings, setBookings] = useState([]);
   const [savedTrucks, setSavedTrucks] = useState([]);
   const [openChallans, setOpenChallans] = useState([]);
@@ -290,18 +346,57 @@ export default function SupplierDashboard() {
     [openChallans]
   );
 
+  // Active trips per driver (locked until driver returns / checks out)
+  const activeDriverNames = useMemo(() => {
+    const set = new Set();
+    for (const b of bookings) {
+      if (['REQUESTED', 'APPROVED', 'CHECKED_IN'].includes(b.status)) {
+        if (b.driverName) set.add(b.driverName.trim().toLowerCase());
+      }
+    }
+    return set;
+  }, [bookings]);
+
+  const fleetCards = useMemo(
+    () =>
+      DISPATCH_FLEET.map((truck) => {
+        const driversWithStatus = truck.drivers.map((d, idx) => ({
+          ...d,
+          slotNum: idx + 1,
+          onTrip: activeDriverNames.has(d.name.trim().toLowerCase()),
+        }));
+        const nextDriver = driversWithStatus.find((d) => !d.onTrip) || null;
+        const availableCount = driversWithStatus.filter((d) => !d.onTrip).length;
+        return {
+          ...truck,
+          driversWithStatus,
+          nextDriver,
+          availableCount,
+        };
+      }),
+    [activeDriverNames]
+  );
+
+  const selectedFleet =
+    fleetCards.find((f) => f.id === selectedFleetId) || fleetCards[0];
+
   async function handleCreateBooking(e) {
     e.preventDefault();
-    if (!selectedHourIso) return;
+    if (!selectedHourIso || !selectedFleet?.nextDriver) return;
     setSubmitting(true);
     setError('');
     setLastCreated(null);
     try {
+      const driver = selectedFleet.nextDriver;
       const res = await api.createBooking({
         warehouseId,
-        ...(selectedBayId ? { bayId: selectedBayId } : { dockType: selectedDockType }),
+        ...(selectedBayId ? { bayId: selectedBayId } : { dockType: selectedFleet.dockType }),
         slotStart: selectedHourIso,
-        ...form,
+        plateNumber: selectedFleet.plateNumber,
+        driverName: driver.name,
+        driverPhone: driver.phone,
+        vehicleType: selectedFleet.vehicleType,
+        poNumber: form.poNumber || '',
       });
       setLastCreated(res.booking || null);
       setSelectedBayId('');
@@ -593,17 +688,17 @@ export default function SupplierDashboard() {
         </div>
       )}
 
-      {/* VIEW 1: OPENDOCK SLOT GRID BOOKING */}
+      {/* VIEW 1: 3-STEP STRAIGHTFORWARD DISPATCH (TRUCK -> TIME -> CONFIRM) */}
       {activeNav === 'book' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-          {/* Left 7 cols: Facility + Truck Type + Interactive Slot Grid + Quick Form */}
-          <section className="lg:col-span-7 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 lg:p-7 space-y-6 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          {/* Left 7 cols: 1. Select Truck (4 Bright Cards) -> 2. Select Time -> 3. Confirm */}
+          <section className="lg:col-span-7 min-w-0 bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 lg:p-7 space-y-6 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
             <form onSubmit={handleCreateBooking} className="space-y-6">
-              {/* Step 1: Truck Type Pills & Day Toggle */}
+              {/* Step 1: 4 Bright Truck Cards (2 Drivers each, auto-selected) */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                    1. Truck Type &amp; Date
+                    1. Select Truck (Auto-Assigns Driver 1 or 2)
                   </span>
                   <button
                     type="button"
@@ -613,68 +708,103 @@ export default function SupplierDashboard() {
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${loadingSlots ? 'animate-spin' : ''}`}
                     />
-                    Refresh slots
+                    Refresh
                   </button>
                 </div>
 
-                {/* Truck Type Pills */}
-                <div
-                  role="radiogroup"
-                  aria-label="Truck type"
-                  className="grid grid-cols-2 sm:grid-cols-4 gap-2"
-                >
-                  {dockOptions.map((card) => {
-                    const selected = selectedDockType === card.dockType;
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {fleetCards.map((truck) => {
+                    const selected = selectedFleetId === truck.id;
+                    const busyAll = truck.availableCount === 0;
                     return (
                       <button
-                        key={card.dockType}
+                        key={truck.id}
                         type="button"
-                        role="radio"
-                        aria-checked={selected}
+                        disabled={busyAll}
                         onClick={() => {
-                          setSelectedDockType(card.dockType);
-                          setForm((prev) => ({
-                            ...prev,
-                            vehicleType: card.vehicleType,
-                          }));
+                          setSelectedFleetId(truck.id);
+                          setSelectedDockType(truck.dockType);
+                          setSelectedBayId('');
                         }}
-                        className={`btn-press px-3.5 py-2.5 rounded-[16px] border text-left transition-all ${
+                        className={`card-interactive btn-press rounded-[20px] overflow-hidden border text-left transition-all disabled:opacity-55 disabled:cursor-not-allowed ${
                           selected
-                            ? 'border-[#16161d] bg-[#16161d] text-white shadow-sm'
-                            : 'border-[#16161d]/[0.08] bg-[#f5f2ec]/80 text-[#2a2a33] hover:bg-white'
+                            ? 'border-[#16161d] ring-2 ring-[#16161d]/20 bg-white shadow-md'
+                            : 'border-[#16161d]/[0.08] bg-[#f5f2ec]/70 hover:bg-white'
                         }`}
                       >
-                        <div className="text-xs font-bold truncate">
-                          {card.label}
-                        </div>
-                        {card.openCount !== null && (
+                        <div className="relative h-24 w-full overflow-hidden">
+                          <img
+                            src={truck.image}
+                            alt={truck.label}
+                            className="w-full h-full object-cover"
+                          />
                           <div
-                            className={`font-mono text-[11px] font-semibold mt-0.5 ${
-                              selected
-                                ? 'text-[#f7dcb8]'
-                                : card.openCount === 0
-                                ? 'text-[#dc2626]'
-                                : 'text-[#16a34a]'
+                            className={`absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent`}
+                          />
+                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/90 text-[#16161d] text-[10px] font-bold">
+                            {truck.label}
+                          </span>
+                          <span
+                            className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              busyAll
+                                ? 'bg-[#dc2626] text-white'
+                                : 'bg-[#16a34a] text-white'
                             }`}
                           >
-                            {card.openCount} open
+                            {truck.availableCount}/2 ready
+                          </span>
+                          <span className="absolute bottom-2 left-2.5 font-mono text-xs font-bold text-white">
+                            {truck.plateNumber}
+                          </span>
+                        </div>
+                        <div className="p-3 space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-[#6e6e7a] font-medium">
+                              {busyAll ? 'Status' : 'Next Driver'}
+                            </span>
+                            <span className="font-semibold text-[#16161d] truncate">
+                              {truck.nextDriver
+                                ? `Driver ${truck.nextDriver.slotNum}: ${truck.nextDriver.name}`
+                                : 'Both Drivers On Trip'}
+                            </span>
                           </div>
-                        )}
+                          <div className="flex gap-1.5">
+                            {truck.driversWithStatus.map((d) => (
+                              <span
+                                key={d.name}
+                                className={`flex-1 text-center py-0.5 rounded-full text-[10px] font-semibold ${
+                                  d.onTrip
+                                    ? 'bg-[#FEF2F2] text-[#991B1B]'
+                                    : truck.nextDriver?.name === d.name
+                                    ? 'bg-[#16161d] text-white'
+                                    : 'bg-[#f5f2ec] text-[#4f4f5c]'
+                                }`}
+                              >
+                                {d.onTrip ? `D${d.slotNum} On Trip` : `D${d.slotNum} Ready`}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       </button>
                     );
                   })}
                 </div>
+              </div>
 
-                {/* Day Toggle + Date Picker */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+              {/* Step 2: Pick Date & Time */}
+              <div className="space-y-3 pt-4 border-t border-[#E2E8F0]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                    2. Select Time (Bay Auto-Assigned)
+                  </span>
                   <div className="inline-flex p-1 rounded-full bg-[#16161d]/[0.05]">
                     <button
                       type="button"
                       onClick={() => setDate(todayStr)}
-                      className={`btn-press px-4 py-1.5 rounded-full text-xs font-semibold ${
+                      className={`btn-press px-3.5 py-1 rounded-full text-xs font-semibold ${
                         date === todayStr
                           ? 'bg-white text-[#16161d] shadow-xs'
-                          : 'text-[#4f4f5c] hover:text-[#16161d]'
+                          : 'text-[#4f4f5c]'
                       }`}
                     >
                       Today
@@ -682,34 +812,15 @@ export default function SupplierDashboard() {
                     <button
                       type="button"
                       onClick={() => setDate(tomorrowStr)}
-                      className={`btn-press px-4 py-1.5 rounded-full text-xs font-semibold ${
+                      className={`btn-press px-3.5 py-1 rounded-full text-xs font-semibold ${
                         date === tomorrowStr
                           ? 'bg-white text-[#16161d] shadow-xs'
-                          : 'text-[#4f4f5c] hover:text-[#16161d]'
+                          : 'text-[#4f4f5c]'
                       }`}
                     >
                       Tomorrow
                     </button>
                   </div>
-                  <input
-                    type="date"
-                    aria-label="Choose date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="min-h-9 rounded-full border border-[#16161d]/10 bg-white/90 px-3.5 py-1.5 text-xs font-medium text-[#16161d]"
-                  />
-                </div>
-              </div>
-
-              {/* Step 2: Interactive 1-Hour Slot Grid (Opendock / Cal.com Style) */}
-              <div className="space-y-3 pt-4 border-t border-[#E2E8F0]">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                    2. Pick an Available 1-Hour Slot
-                  </span>
-                  <span className="text-[11px] text-[#64748B]">
-                    Bay auto-assigned on confirmation
-                  </span>
                 </div>
 
                 {timeSlots.length === 0 ? (
@@ -783,11 +894,6 @@ export default function SupplierDashboard() {
                           !isClosed && match?.status !== 'AVAILABLE';
                         const isOpen = !isClosed && !isOccupied;
                         const pinned = selectedBayId === bay._id;
-                        const bayHours =
-                          bay.operatingHours?.startHour !== undefined &&
-                          bay.operatingHours?.startHour !== null
-                            ? `${bay.operatingHours.startHour}:00–${bay.operatingHours.endHour}:00`
-                            : null;
                         return (
                           <button
                             key={bay._id}
@@ -828,11 +934,6 @@ export default function SupplierDashboard() {
                                   : 'Open'}
                               </span>
                             </div>
-                            {bayHours && (
-                              <div className="text-[10px] font-mono opacity-75 mt-1">
-                                {bayHours}
-                              </div>
-                            )}
                           </button>
                         );
                       })}
@@ -841,164 +942,33 @@ export default function SupplierDashboard() {
                 )}
               </div>
 
-              {/* Step 3: Truck & Driver */}
-              <div className="space-y-3 pt-4 border-t border-[#E2E8F0]">
-                <span className="block text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                  3. Truck &amp; Load Reference
-                </span>
-
-                {/* 1-Tap Saved Truck Chips */}
-                {savedTrucks.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {savedTrucks.slice(0, 4).map((t) => {
-                      const picked = form.plateNumber === t.plateNumber;
-                      return (
-                        <button
-                          key={t._id}
-                          type="button"
-                          onClick={() => {
-                            const matched = TRUCK_TYPES.find(
-                              (c) => c.vehicleType === t.vehicleType
-                            );
-                            if (matched) setSelectedDockType(matched.dockType);
-                            setForm((prev) => ({
-                              ...prev,
-                              plateNumber: t.plateNumber,
-                              driverName: t.driverName,
-                              driverPhone: t.driverPhone || '',
-                              vehicleType: t.vehicleType || prev.vehicleType,
-                            }));
-                          }}
-                          className={`btn-press px-3 py-1 rounded-full text-[11px] font-mono font-semibold border ${
-                            picked
-                              ? 'bg-[#16161d] border-[#16161d] text-white'
-                              : 'bg-[#f5f2ec] border-[#16161d]/10 text-[#2a2a33] hover:bg-white'
-                          }`}
-                        >
-                          {t.plateNumber} · {t.driverName.split(' ')[0]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                  <div className="sm:col-span-4 space-y-1">
-                    <label className="block text-xs font-medium text-[#334155]">
-                      Truck plate *
-                    </label>
-                    <SearchableSelect
-                      required
-                      uppercase
-                      mono
-                      options={truckDropdownOptions}
-                      value={form.plateNumber}
-                      placeholder="MH-12-TR-9088"
-                      onInputChange={(val) =>
-                        setForm((prev) => ({ ...prev, plateNumber: val }))
-                      }
-                      onClear={() =>
-                        setForm((prev) => ({
-                          ...prev,
-                          plateNumber: '',
-                          driverName: '',
-                          driverPhone: '',
-                        }))
-                      }
-                      onSelect={(opt) => {
-                        const matched = TRUCK_TYPES.find(
-                          (c) => c.vehicleType === opt.truck.vehicleType
-                        );
-                        if (matched) setSelectedDockType(matched.dockType);
-                        setForm((prev) => ({
-                          ...prev,
-                          plateNumber: opt.truck.plateNumber,
-                          driverName: opt.truck.driverName,
-                          driverPhone: opt.truck.driverPhone || '',
-                          vehicleType: opt.truck.vehicleType || prev.vehicleType,
-                        }));
-                      }}
-                    />
-                  </div>
-
-                  <div className="sm:col-span-3 space-y-1">
-                    <label className="block text-xs font-medium text-[#334155]">
-                      Driver *
-                    </label>
-                    <input
-                      required
-                      value={form.driverName}
-                      onChange={(e) =>
-                        setForm({ ...form, driverName: e.target.value })
-                      }
-                      placeholder="Suresh Patil"
-                      className="w-full min-h-11 sm:min-h-0 rounded-[8px] border border-[#CBD5E1] bg-white px-3 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC]"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-5 flex items-end gap-2">
-                    <div className="flex-1 space-y-1 min-w-0">
-                      <label className="block text-xs font-medium text-[#334155]">
-                        PO / Challan # <span className="text-[#8b8b97] font-normal">(auto if blank)</span>
-                      </label>
-                      <SearchableSelect
-                        uppercase
-                        mono
-                        options={challanDropdownOptions}
-                        value={form.poNumber}
-                        placeholder="CH-9042"
-                        onInputChange={(val) =>
-                          setForm((prev) => ({ ...prev, poNumber: val }))
-                        }
-                        onClear={() =>
-                          setForm((prev) => ({ ...prev, poNumber: '' }))
-                        }
-                        onSelect={(opt) =>
-                          setForm((prev) => ({ ...prev, poNumber: opt.poNumber }))
-                        }
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setForm((prev) => ({
-                          ...prev,
-                          poNumber: `CH-${Math.floor(1000 + Math.random() * 9000)}`,
-                        }))
-                      }
-                      className="btn-press min-h-11 sm:min-h-0 px-3 py-2.5 rounded-[8px] bg-[#F4F7FA] border border-[#CBD5E1] hover:bg-[#E2E8F0] text-xs font-semibold text-[#334155] shrink-0"
-                    >
-                      Auto
-                    </button>
-                  </div>
-                </div>
-              </div>
-
+              {/* Step 3: Confirm & Auto-Send PIN to Driver */}
               <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForm({
-                      plateNumber: '',
-                      driverName: '',
-                      driverPhone: '',
-                      vehicleType: '20ft Container',
-                      poNumber: '',
-                    });
-                    setLastCreated(null);
-                  }}
-                  className="text-xs font-semibold text-[#64748B] hover:text-[#0F172A]"
-                >
-                  Clear form
-                </button>
+                <div className="text-xs text-[#4f4f5c]">
+                  {selectedFleet?.nextDriver ? (
+                    <>
+                      Dispatching{' '}
+                      <span className="font-semibold text-[#16161d]">
+                        {selectedFleet.nextDriver.name}
+                      </span>{' '}
+                      ({selectedFleet.plateNumber}) · PIN sent automatically
+                    </>
+                  ) : (
+                    <span className="text-[#dc2626] font-semibold">
+                      Both drivers for this truck are currently on trip
+                    </span>
+                  )}
+                </div>
                 <button
                   type="submit"
-                  disabled={submitting || !selectedHourIso}
+                  disabled={
+                    submitting || !selectedHourIso || !selectedFleet?.nextDriver
+                  }
                   className="btn-press w-full sm:w-auto min-h-11 px-6 py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-sm font-medium shadow-[0_12px_24px_-12px_rgba(22,22,29,0.5)] disabled:opacity-50"
                 >
                   {submitting
-                    ? 'Confirming...'
-                    : 'Confirm Appointment & Get Pass'}
+                    ? 'Dispatching...'
+                    : '3. Confirm & Send PIN to Driver'}
                 </button>
               </div>
             </form>
