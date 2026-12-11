@@ -21,9 +21,9 @@ function randomLetters() {
   return chars[Math.floor(Math.random() * chars.length)] + chars[Math.floor(Math.random() * chars.length)];
 }
 
-export async function seedSupplierFleet(supplierId, primaryPlate, ownerName = '') {
+export async function seedSupplierFleet(supplierId, primaryPlate) {
   const existingCount = await Truck.countDocuments({ supplierId, isActive: true });
-  if (existingCount >= 5) return;
+  if (existingCount >= 8) return;
 
   const docs = [];
   const usedPlates = new Set();
@@ -36,16 +36,15 @@ export async function seedSupplierFleet(supplierId, primaryPlate, ownerName = ''
       supplierId,
       plateNumber: clean,
       normalizedPlate: norm,
-      driverName: ownerName ? `${ownerName.split(' ')[0]} (Lead Driver)` : 'Rajesh Kumar',
+      driverName: 'Rajesh Kumar',
       driverPhone: '+91-9876543210',
       vehicleType: '20ft Container',
       isActive: true,
     });
   }
 
-  const shuffled = DRIVER_POOL.slice().sort(() => Math.random() - 0.5);
-  for (const d of shuffled) {
-    if (docs.length + existingCount >= 5) break;
+  for (const d of DRIVER_POOL) {
+    if (docs.length + existingCount >= 8) break;
     const num = Math.floor(1000 + Math.random() * 9000);
     const plate = `${d.state}-${d.rto}-${randomLetters()}-${num}`;
     const norm = normalizePlate(plate);

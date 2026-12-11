@@ -126,9 +126,9 @@ const MOCK_DRIVER_POOL = [
   { name: 'Harish Nair', phone: '+91-9847055612', state: 'KL', rto: '07', type: 'Refrigerated' },
 ];
 
-function seedMockFleetForSupplier(supplierId, primaryPlate, ownerName = '') {
+function seedMockFleetForSupplier(supplierId, primaryPlate) {
   const existing = trucks.filter((t) => t.supplierId === supplierId && t.isActive);
-  if (existing.length >= 5) return;
+  if (existing.length >= 8) return;
   const used = new Set(existing.map((t) => t.normalizedPlate));
   const added = [];
   if (primaryPlate) {
@@ -141,7 +141,7 @@ function seedMockFleetForSupplier(supplierId, primaryPlate, ownerName = '') {
         supplierId,
         plateNumber: clean,
         normalizedPlate: n,
-        driverName: ownerName ? `${ownerName.split(' ')[0]} (Lead Driver)` : 'Rajesh Kumar',
+        driverName: 'Rajesh Kumar',
         driverPhone: '+91-9876543210',
         vehicleType: '20ft Container',
         isActive: true,
@@ -149,10 +149,9 @@ function seedMockFleetForSupplier(supplierId, primaryPlate, ownerName = '') {
     }
   }
   const letters = 'ABCDEFGHJKLMNPRSTUVWXYZ';
-  const shuffled = MOCK_DRIVER_POOL.slice().sort(() => Math.random() - 0.5);
   let idx = 1;
-  for (const d of shuffled) {
-    if (existing.length + added.length >= 5) break;
+  for (const d of MOCK_DRIVER_POOL) {
+    if (existing.length + added.length >= 8) break;
     const l1 = letters[Math.floor(Math.random() * letters.length)];
     const l2 = letters[Math.floor(Math.random() * letters.length)];
     const num = Math.floor(1000 + Math.random() * 9000);

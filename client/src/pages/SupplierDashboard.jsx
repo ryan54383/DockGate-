@@ -732,11 +732,11 @@ export default function SupplierDashboard() {
                             : 'border-[#16161d]/[0.08] bg-[#f5f2ec]/70 hover:bg-white'
                         }`}
                       >
-                        <div className="relative h-24 w-full overflow-hidden">
+                        <div className="relative h-28 sm:h-32 w-full overflow-hidden bg-[#eae6de]">
                           <img
                             src={truck.image}
                             alt={truck.label}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-cover object-center"
                           />
                           <div
                             className={`absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent`}
@@ -1631,19 +1631,53 @@ export default function SupplierDashboard() {
           <section className="lg:col-span-8 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
             <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07]">
               <h3 className="font-display text-base font-semibold text-[#16161d]">
-                Registered Trucks &amp; Drivers
+                Assigned Fleet &amp; Drivers (4 Trucks · 8 Drivers)
               </h3>
               <p className="text-xs text-[#4f4f5c] mt-0.5">
-                Saved trucks appear as 1-tap chips when booking a slot.
+                Each truck has 2 dedicated drivers who auto-rotate on dispatch.
               </p>
             </div>
-            {savedTrucks.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[#4f4f5c]">
-                No trucks saved yet.
-              </div>
-            ) : (
-              <div className="divide-y divide-[#16161d]/[0.06]">
-                {savedTrucks.map((t) => (
+            <div className="divide-y divide-[#16161d]/[0.06]">
+              {fleetCards.map((truck) => (
+                <div
+                  key={truck.id}
+                  className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-white/60 transition-colors"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-[#16161d]">
+                        {truck.plateNumber}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[#f5f2ec] text-[11px] font-medium text-[#4f4f5c]">
+                        {truck.label}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-xs text-[#4f4f5c]">
+                      {truck.driversWithStatus.map((d) => (
+                        <span
+                          key={d.name}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border ${
+                            d.onTrip
+                              ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                              : 'bg-white border-[#16161d]/10 text-[#16161d]'
+                          }`}
+                        >
+                          <span className="font-semibold">D{d.slotNum}:</span>{' '}
+                          {d.name} · {d.phone}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {savedTrucks
+                .filter(
+                  (t) =>
+                    !DISPATCH_FLEET.some(
+                      (df) => df.plateNumber === t.plateNumber
+                    )
+                )
+                .map((t) => (
                   <div
                     key={t._id}
                     className="px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-white/60 transition-colors"
@@ -1671,8 +1705,7 @@ export default function SupplierDashboard() {
                     </button>
                   </div>
                 ))}
-              </div>
-            )}
+            </div>
           </section>
 
           <section className="lg:col-span-4 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
