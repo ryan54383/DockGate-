@@ -137,6 +137,9 @@ export default function SupplierDashboard() {
     vehicleType: '20ft Container',
   });
   const [savingTruck, setSavingTruck] = useState(false);
+  const [showAddTruckModal, setShowAddTruckModal] = useState(false);
+  const [fleetSearch, setFleetSearch] = useState('');
+  const [removedFleetIds, setRemovedFleetIds] = useState([]);
 
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -182,16 +185,17 @@ export default function SupplierDashboard() {
   }, [page, search]);
 
   useEffect(() => {
-    if (!editTarget && !rescheduleTarget) return;
+    if (!editTarget && !rescheduleTarget && !showAddTruckModal) return;
     function onKey(e) {
       if (e.key === 'Escape') {
         setEditTarget(null);
         setRescheduleTarget(null);
+        setShowAddTruckModal(false);
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editTarget, rescheduleTarget]);
+  }, [editTarget, rescheduleTarget, showAddTruckModal]);
 
   async function loadSlots() {
     setLoadingSlots(true);
@@ -538,6 +542,7 @@ export default function SupplierDashboard() {
         driverPhone: '',
         vehicleType: '20ft Container',
       });
+      setShowAddTruckModal(false);
       await loadTrucksAndChallans();
     } catch (err) {
       setError(err.message);
@@ -671,6 +676,18 @@ export default function SupplierDashboard() {
       }
       searchPlaceholder="Search plate, Gate PIN, or Order #..."
       hideSearchBar={activeNav !== 'deliveries'}
+      headerActions={
+        activeNav === 'fleet' ? (
+          <button
+            type="button"
+            onClick={() => setShowAddTruckModal(true)}
+            className="btn-press min-h-10 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium shadow-sm"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Truck
+          </button>
+        ) : null
+      }
     >
       {error && (
         <div
@@ -1625,93 +1642,211 @@ export default function SupplierDashboard() {
         </section>
       )}
 
-      {/* VIEW 4: SAVED FLEET */}
-      {activeNav === 'fleet' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-          <section className="lg:col-span-8 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-            <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07]">
-              <h3 className="font-display text-base font-semibold text-[#16161d]">
-                Assigned Fleet &amp; Drivers (4 Trucks · 8 Drivers)
-              </h3>
-              <p className="text-xs text-[#4f4f5c] mt-0.5">
-                Each truck has 2 dedicated drivers who auto-rotate on dispatch.
-              </p>
-            </div>
-            <div className="divide-y divide-[#16161d]/[0.06]">
-              {fleetCards.map((truck) => (
-                <div
-                  key={truck.id}
-                  className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-white/60 transition-colors"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-bold text-[#16161d]">
-                        {truck.plateNumber}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#f5f2ec] text-[11px] font-medium text-[#4f4f5c]">
-                        {truck.label}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2 text-xs text-[#4f4f5c]">
-                      {truck.driversWithStatus.map((d) => (
-                        <span
-                          key={d.name}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border ${
-                            d.onTrip
-                              ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
-                              : 'bg-white border-[#16161d]/10 text-[#16161d]'
-                          }`}
-                        >
-                          <span className="font-semibold">D{d.slotNum}:</span>{' '}
-                          {d.name} · {d.phone}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))}
-              {savedTrucks
-                .filter(
-                  (t) =>
-                    !DISPATCH_FLEET.some(
-                      (df) => df.plateNumber === t.plateNumber
-                    )
-                )
-                .map((t) => (
-                  <div
-                    key={t._id}
-                    className="px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-white/60 transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-sm font-bold text-[#16161d] truncate">
-                        {t.plateNumber}
-                      </p>
-                      <p className="text-xs text-[#4f4f5c] mt-0.5 truncate">
-                        {t.driverName}
-                        {t.driverPhone ? ` · ${t.driverPhone}` : ''} ·{' '}
-                        <span className="font-medium text-[#16161d]">
-                          {t.vehicleType}
-                        </span>
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${t.plateNumber}`}
-                      disabled={busyId === t._id}
-                      onClick={() => handleDeleteTruck(t._id)}
-                      className="btn-press shrink-0 p-2 rounded-full border border-[#16161d]/10 bg-white/80 text-[#6e6e7a] hover:text-[#DC2626] hover:bg-[#FEF2F2]"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-            </div>
-          </section>
+      {/* VIEW 4: SAVED FLEET (3-Column Card Grid) */}
+      {activeNav === 'fleet' && (() => {
+        const customTruckCards = savedTrucks
+          .filter(
+            (t) =>
+              !DISPATCH_FLEET.some((df) => df.plateNumber === t.plateNumber)
+          )
+          .map((t) => ({
+            id: t._id,
+            isCustom: true,
+            plateNumber: t.plateNumber,
+            label: t.vehicleType || 'Standard 20ft',
+            driversWithStatus: [
+              {
+                slotNum: 1,
+                name: t.driverName,
+                phone: t.driverPhone || '—',
+                onTrip: activeDriverNames.has(
+                  (t.driverName || '').trim().toLowerCase()
+                ),
+              },
+            ],
+          }));
 
-          <section className="lg:col-span-4 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-            <h3 className="font-display text-base font-semibold text-[#16161d]">
-              Add Truck
-            </h3>
+        const allFleetCards = [
+          ...fleetCards
+            .filter((f) => !removedFleetIds.includes(f.id))
+            .map((f) => ({ ...f, isCustom: false })),
+          ...customTruckCards,
+        ];
+
+        const q = fleetSearch.trim().toLowerCase();
+        const visibleFleet = q
+          ? allFleetCards.filter(
+              (c) =>
+                c.plateNumber.toLowerCase().includes(q) ||
+                c.label.toLowerCase().includes(q) ||
+                c.driversWithStatus.some((d) =>
+                  d.name.toLowerCase().includes(q)
+                )
+            )
+          : allFleetCards;
+
+        const totalDriversCount = allFleetCards.reduce(
+          (sum, c) => sum + c.driversWithStatus.length,
+          0
+        );
+
+        return (
+          <div className="space-y-5">
+            {/* Sub-header Toolbar: Count Pill + Search Input */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/85 ring-1 ring-[#16161d]/[0.07] text-xs font-semibold text-[#16161d] shadow-2xs">
+                {allFleetCards.length} Trucks · {totalDriversCount} Drivers
+              </span>
+              <div className="relative w-full sm:w-72">
+                <input
+                  type="text"
+                  value={fleetSearch}
+                  onChange={(e) => setFleetSearch(e.target.value)}
+                  placeholder="Search truck plate, driver, or type..."
+                  className="w-full h-10 pl-4 pr-9 rounded-full bg-white/85 border border-[#16161d]/10 text-xs text-[#16161d] placeholder:text-[#8b8b97] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#8a3f14]/20"
+                />
+                {fleetSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear fleet search"
+                    onClick={() => setFleetSearch('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6e6e7a] hover:text-[#16161d]"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 3-Column Truck Cards Grid */}
+            {visibleFleet.length === 0 ? (
+              <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-10 text-center text-sm text-[#6e6e7a]">
+                No matching trucks found.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {visibleFleet.map((truck) => {
+                  const assignedToday = truck.driversWithStatus.some(
+                    (d) => d.onTrip
+                  );
+                  return (
+                    <article
+                      key={truck.id}
+                      className="bg-white/88 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.28)] flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-4">
+                        {/* Top Row: Plate + Type Badge + Delete */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="font-mono text-base font-bold text-[#16161d] tracking-tight truncate">
+                              {truck.plateNumber}
+                            </h3>
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#f5f2ec] text-[11px] font-medium text-[#4f4f5c]">
+                              {truck.label}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${truck.plateNumber}`}
+                            disabled={busyId === truck.id}
+                            onClick={() => {
+                              if (truck.isCustom) {
+                                handleDeleteTruck(truck.id);
+                              } else {
+                                setRemovedFleetIds((prev) => [
+                                  ...prev,
+                                  truck.id,
+                                ]);
+                              }
+                            }}
+                            className="btn-press p-1.5 rounded-lg text-[#8b8b97] hover:text-[#dc2626] hover:bg-[#FEF2F2] transition-colors disabled:opacity-40"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Driver Rows */}
+                        <div className="pt-3 border-t border-[#16161d]/[0.07] space-y-3">
+                          {truck.driversWithStatus.map((d) => (
+                            <div
+                              key={`${truck.id}-${d.slotNum}-${d.name}`}
+                              className="flex items-center justify-between gap-3"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-8 h-8 rounded-[10px] bg-[#f5f2ec] text-[#4f4f5c] flex items-center justify-center shrink-0">
+                                  <Users className="w-4 h-4" aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-[#16161d] truncate">
+                                    {d.name}
+                                  </p>
+                                  <p className="text-[11px] font-mono text-[#6e6e7a] truncate">
+                                    {d.phone}
+                                  </p>
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[11px] font-medium whitespace-nowrap ${
+                                  d.onTrip
+                                    ? 'text-[#8a3f14] font-semibold'
+                                    : 'text-[#6e6e7a]'
+                                }`}
+                              >
+                                {d.onTrip
+                                  ? `On Trip / D${d.slotNum}`
+                                  : d.slotNum === 1
+                                  ? 'Primary / D1'
+                                  : 'Secondary / D2'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Card Footer Status */}
+                      <div className="pt-3 border-t border-[#16161d]/[0.06] text-[11px] text-[#6e6e7a]">
+                        Status:{' '}
+                        <span className="font-medium text-[#16161d]">
+                          Active{assignedToday ? ' · Assigned today' : ''}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Add Truck Modal */}
+      {showAddTruckModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#16161d]/50 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddTruckModal(false);
+          }}
+        >
+          <div className="bg-white/95 backdrop-blur-xl rounded-[28px] ring-1 ring-white max-w-md w-full p-6 shadow-2xl animate-modal-enter space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#16161d]">
+                  Add Truck to Fleet
+                </h3>
+                <p className="text-xs text-[#6e6e7a]">
+                  Register a new truck and its assigned driver
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setShowAddTruckModal(false)}
+              >
+                <X className="w-5 h-5 text-[#64748B]" />
+              </button>
+            </div>
             <form onSubmit={handleAddTruck} className="space-y-3">
               <input
                 required
@@ -1723,7 +1858,7 @@ export default function SupplierDashboard() {
                   })
                 }
                 placeholder="Truck Plate (e.g. MH-12-TR-9088)"
-                className="w-full rounded-[8px] border border-[#CBD5E1] px-3 py-2 font-mono text-sm uppercase"
+                className="w-full min-h-11 rounded-[12px] border border-[#16161d]/12 bg-white px-3.5 py-2 font-mono text-sm uppercase"
               />
               <input
                 required
@@ -1731,23 +1866,23 @@ export default function SupplierDashboard() {
                 onChange={(e) =>
                   setNewTruck({ ...newTruck, driverName: e.target.value })
                 }
-                placeholder="Driver Name"
-                className="w-full rounded-[8px] border border-[#CBD5E1] px-3 py-2 text-sm"
+                placeholder="Primary Driver Name"
+                className="w-full min-h-11 rounded-[12px] border border-[#16161d]/12 bg-white px-3.5 py-2 text-sm"
               />
               <input
                 value={newTruck.driverPhone}
                 onChange={(e) =>
                   setNewTruck({ ...newTruck, driverPhone: e.target.value })
                 }
-                placeholder="Driver Phone (optional)"
-                className="w-full rounded-[8px] border border-[#CBD5E1] px-3 py-2 text-sm"
+                placeholder="Driver Phone (e.g. +91-9876543210)"
+                className="w-full min-h-11 rounded-[12px] border border-[#16161d]/12 bg-white px-3.5 py-2 text-sm"
               />
               <select
                 value={newTruck.vehicleType}
                 onChange={(e) =>
                   setNewTruck({ ...newTruck, vehicleType: e.target.value })
                 }
-                className="w-full rounded-[8px] border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                className="w-full min-h-11 rounded-[12px] border border-[#16161d]/12 bg-white px-3.5 py-2 text-sm"
               >
                 {TRUCK_TYPES.map((c) => (
                   <option key={c.dockType} value={c.vehicleType}>
@@ -1755,15 +1890,24 @@ export default function SupplierDashboard() {
                   </option>
                 ))}
               </select>
-              <button
-                type="submit"
-                disabled={savingTruck}
-                className="btn-press w-full py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium"
-              >
-                {savingTruck ? 'Saving...' : 'Save Truck'}
-              </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddTruckModal(false)}
+                  className="px-4 py-2 rounded-full border border-[#16161d]/10 text-xs font-semibold text-[#4f4f5c]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingTruck}
+                  className="btn-press px-5 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium disabled:opacity-50"
+                >
+                  {savingTruck ? 'Saving...' : 'Save Truck'}
+                </button>
+              </div>
             </form>
-          </section>
+          </div>
         </div>
       )}
 
