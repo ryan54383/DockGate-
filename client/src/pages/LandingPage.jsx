@@ -555,7 +555,7 @@ function Hero({ onNavigateLogin }) {
               onClick={() => onNavigateLogin('login')}
               className="fd-dg-text-link"
             >
-              Try interactive demo →
+              Sign in to workspace →
             </button>
             <span className="fd-dg-fine">
               Free for 1 warehouse · Zero-login driver pass
@@ -748,7 +748,7 @@ function RoleShowcase({ onNavigateLogin }) {
                 onClick={() => onNavigateLogin('login')}
                 className="fd-dg-btn"
               >
-                Open {role.label} Demo
+                Open {role.label} Portal
               </button>
             </div>
           </div>
@@ -884,7 +884,7 @@ const PLANS = [
       'SSO & immutable compliance logs',
       'Priority support',
     ],
-    cta: 'Launch demo',
+    cta: 'Get started',
   },
 ];
 
@@ -1053,7 +1053,7 @@ function Cta({ onNavigateLogin }) {
                 onClick={() => onNavigateLogin('login')}
                 className="fd-dg-btn fd-dg-btn-soft"
               >
-                Open interactive demo
+                Sign in
               </button>
             </div>
           </div>
@@ -1070,7 +1070,7 @@ function Footer({ onNavigateLogin }) {
   const cols = [
     ['Product', ['Supplier Portal', 'Gate Guard Console', 'Supervisor Board', 'Driver Pass']],
     ['Capabilities', ['Multi-Warehouse', 'Bay Maintenance', 'Live Approach Map', 'Audit Trail']],
-    ['Access', ['Sign In', 'Create Account', 'Interactive Demo']],
+    ['Access', ['Sign In', 'Create Account']],
   ];
   return (
     <footer className="fd-dg-foot">

@@ -186,19 +186,11 @@ export default function DriverPassPage({ token }) {
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 print:hidden">
-            <button
-              type="button"
-              onClick={simulateApproach}
-              className="btn-press min-h-10 flex-1 py-2 px-3 rounded-full border border-dashed border-[#76767F]/40 text-[11px] font-semibold text-[#46464E] hover:text-[#0B0B0C] inline-flex items-center justify-center gap-1.5"
-            >
-              <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-              Move Closer (Demo)
-            </button>
+          <div className="flex justify-end print:hidden">
             <button
               type="button"
               onClick={() => window.print()}
-              className="btn-press min-h-10 px-4 py-2 rounded-full border border-[#16161d]/10 bg-white hover:bg-[#f5f2ec] text-[11px] font-semibold text-[#16161d] inline-flex items-center justify-center gap-1.5"
+              className="btn-press min-h-10 w-full px-4 py-2 rounded-full border border-[#16161d]/10 bg-white hover:bg-[#f5f2ec] text-[11px] font-semibold text-[#16161d] inline-flex items-center justify-center gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" aria-hidden="true" />
               Print Gate Slip

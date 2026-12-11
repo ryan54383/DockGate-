@@ -192,23 +192,8 @@ export default function AppShellLayout({
         </div>
       </nav>
 
-      {/* Bottom User Profile & Demo Reset */}
+      {/* Bottom User Profile */}
       <div className="p-3.5 border-t border-[#16161d]/[0.07] space-y-2.5">
-        {offline && (
-          <div className="flex items-center justify-between px-3 py-1.5 rounded-full bg-[#fdf4ec] border border-[#f0d2bd] text-[11px] font-semibold text-[#8a3f14]">
-            <span>Demo Mode</span>
-            <button
-              type="button"
-              onClick={() => {
-                localStorage.removeItem('dockgate_mock_state_v1');
-                window.location.reload();
-              }}
-              className="underline hover:text-[#16161d]"
-            >
-              Reset
-            </button>
-          </div>
-        )}
 
         <button
           type="button"
