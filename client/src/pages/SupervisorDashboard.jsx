@@ -56,6 +56,12 @@ export default function SupervisorDashboard() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [showAddBay, setShowAddBay] = useState(false);
+  const [editBay, setEditBay] = useState(null);
+  const [editBayForm, setEditBayForm] = useState({
+    name: '',
+    dockType: 'STANDARD',
+    status: 'ACTIVE',
+  });
   const [showAddWh, setShowAddWh] = useState(false);
   const [showHours, setShowHours] = useState(false);
   const [hoursForm, setHoursForm] = useState({ startHour: 6, endHour: 22 });
@@ -113,25 +119,35 @@ export default function SupervisorDashboard() {
   }, [bookingsPage, eventsPage, search, todayOnly, statusFilter, selectedWhId]);
 
   useEffect(() => {
-    if (!showAddBay && !showHours && !showAddWh) return;
+    if (!showAddBay && !showHours && !showAddWh && !editBay) return;
     function onKey(e) {
       if (e.key === 'Escape') {
         setShowAddBay(false);
         setShowHours(false);
         setShowAddWh(false);
+        setEditBay(null);
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showAddBay, showHours, showAddWh]);
+  }, [showAddBay, showHours, showAddWh, editBay]);
 
-  async function handleToggleBayStatus(bay) {
+  function openEditBayModal(bay) {
+    setEditBay(bay);
+    setEditBayForm({
+      name: bay.name || '',
+      dockType: bay.dockType || 'STANDARD',
+      status: bay.status || 'ACTIVE',
+    });
+  }
+
+  async function handleSaveBayEdit(e) {
+    e.preventDefault();
+    if (!editBay) return;
     setError('');
     setNotice('');
     try {
-      const res = await api.updateBay(bay._id, {
-        status: bay.status === 'ACTIVE' ? 'MAINTENANCE' : 'ACTIVE',
-      });
+      const res = await api.updateBay(editBay._id, editBayForm);
       if (res.reassignedCount > 0 || res.strandedCount > 0) {
         const parts = [];
         if (res.reassignedCount > 0) {
@@ -143,12 +159,13 @@ export default function SupervisorDashboard() {
         setNotice(parts.join(' · '));
       } else {
         setNotice(
-          `${bay.bayCode} marked ${
-            bay.status === 'ACTIVE' ? 'Under Repair' : 'Open'
-          }`
+          `${editBay.bayCode} updated (${
+            editBayForm.status === 'ACTIVE' ? 'Open' : 'Closed'
+          })`
         );
       }
-      await loadAll();
+      setEditBay(null);
+      await loadAll(selectedWhId);
     } catch (err) {
       setError(err.message);
     }
@@ -528,8 +545,7 @@ export default function SupervisorDashboard() {
                   Loading Bays
                 </h3>
                 <p className="text-xs text-[#64748B] mt-0.5">
-                  Click any bay to pause for maintenance (upcoming trucks
-                  auto-move to open bays) or reopen.
+                  Click any bay to edit its status (Open / Closed) or truck type.
                 </p>
               </div>
               <button
@@ -549,19 +565,22 @@ export default function SupervisorDashboard() {
                   <button
                     key={bay._id}
                     type="button"
-                    aria-pressed={!isOpen}
-                    onClick={() => handleToggleBayStatus(bay)}
+                    onClick={() => openEditBayModal(bay)}
                     className={`card-interactive btn-press rounded-[18px] border p-3.5 text-left min-w-0 ${
                       isOpen
                         ? 'bg-[#f5f2ec]/80 border-[#16161d]/[0.08] hover:bg-white hover:border-[#8a3f14]/40'
                         : 'bg-[#fff7ed] border-[#fed7aa] hover:border-[#e8862a]'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="font-mono font-bold text-sm text-[#0F172A] tabular-nums">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-sm text-[#16161d] tabular-nums">
                         {bay.bayCode}
                       </span>
-                      <StatusBadge status={bay.status} />
+                      {!isOpen && (
+                        <span className="text-[11px] font-semibold text-[#9a3412]">
+                          Closed
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-[#64748B] mt-1 truncate">
                       {formatDockType(bay.dockType)}
@@ -1122,6 +1141,115 @@ export default function SupervisorDashboard() {
               >
                 Save Shift Hours
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Bay Modal */}
+      {editBay && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#16161d]/50 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditBay(null);
+          }}
+        >
+          <div className="bg-white/95 backdrop-blur-xl rounded-[28px] ring-1 ring-white max-w-sm w-full p-6 shadow-2xl animate-modal-enter space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#16161d]">
+                  Edit {editBay.bayCode}
+                </h3>
+                <p className="text-xs text-[#4f4f5c]">
+                  Update bay status or truck type
+                </p>
+              </div>
+              <button type="button" onClick={() => setEditBay(null)}>
+                <X className="w-5 h-5 text-[#64748B]" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveBayEdit} className="space-y-3.5">
+              <div>
+                <span className="block text-xs font-medium text-[#334155] mb-1.5">
+                  Status
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'ACTIVE', label: 'Open' },
+                    { id: 'MAINTENANCE', label: 'Closed' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        setEditBayForm({ ...editBayForm, status: opt.id })
+                      }
+                      className={`btn-press min-h-10 rounded-full text-xs font-semibold border transition-colors ${
+                        editBayForm.status === opt.id
+                          ? 'bg-[#16161d] border-[#16161d] text-white'
+                          : 'bg-[#f5f2ec] border-[#16161d]/10 text-[#2a2a33] hover:bg-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {editBayForm.status === 'MAINTENANCE' && (
+                  <p className="text-[11px] text-[#8a3f14] mt-1.5">
+                    Upcoming trucks on this bay will auto-move to open bays.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#334155] mb-1">
+                  Bay Name
+                </label>
+                <input
+                  required
+                  value={editBayForm.name}
+                  onChange={(e) =>
+                    setEditBayForm({ ...editBayForm, name: e.target.value })
+                  }
+                  className="w-full min-h-10 rounded-[12px] border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#334155] mb-1">
+                  Truck Type
+                </label>
+                <select
+                  value={editBayForm.dockType}
+                  onChange={(e) =>
+                    setEditBayForm({ ...editBayForm, dockType: e.target.value })
+                  }
+                  className="w-full min-h-10 rounded-[12px] border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="STANDARD">Standard Truck</option>
+                  <option value="REFRIGERATED">Cold / Reefer</option>
+                  <option value="FLATBED">Flatbed / Trailer</option>
+                  <option value="HAZMAT">Hazmat Tanker</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEditBay(null)}
+                  className="px-4 py-2 rounded-full border border-[#16161d]/10 text-xs font-semibold text-[#4f4f5c]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-press px-5 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium shadow-xs"
+                >
+                  Save Changes
+                </button>
+              </div>
             </form>
           </div>
         </div>
