@@ -139,18 +139,20 @@ export async function ensureKeystoneRoster() {
     ).map((u) => u.email)
   );
 
-  for (const spec of staffSpecs) {
-    if (existingEmails.has(spec.email)) continue;
-    const passwordHash = await User.hashPassword(spec.password);
-    await User.create({
-      email: spec.email,
-      passwordHash,
-      name: spec.name,
-      role: spec.role,
-      companyName: spec.companyName,
-      warehouseId: spec.warehouseId,
-      fleetVerified: true,
-    });
+  const missing = staffSpecs.filter((spec) => !existingEmails.has(spec.email));
+  if (missing.length > 0) {
+    const docs = await Promise.all(
+      missing.map(async (spec) => ({
+        email: spec.email,
+        passwordHash: await User.hashPassword(spec.password),
+        name: spec.name,
+        role: spec.role,
+        companyName: spec.companyName,
+        warehouseId: spec.warehouseId,
+        fleetVerified: true,
+      }))
+    );
+    await User.insertMany(docs, { ordered: false }).catch(() => {});
   }
 
   // Ensure demo supplier exists for Quick Switch

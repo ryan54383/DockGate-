@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import LandingPage from './pages/LandingPage.jsx';
@@ -11,6 +11,11 @@ import DriverPassPage from './pages/DriverPassPage.jsx';
 function AppShell() {
   const { user, loading } = useAuth();
   const [authView, setAuthView] = useState(null); // null -> LandingPage, 'login' | 'register' -> LoginPage
+
+  // Pre-warm Render backend in the background so login is instant
+  useEffect(() => {
+    fetch('/api/health').catch(() => {});
+  }, []);
 
   if (loading) {
     return (
