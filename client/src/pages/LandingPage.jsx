@@ -1146,7 +1146,7 @@ const css = `
   --fd-dg-glass-frost: rgba(255, 255, 255, 0.62);
   --fd-dg-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Plus Jakarta Sans", "Inter", "Segoe UI", Roboto, sans-serif;
 
-  position: relative; display: block; margin: 0; padding: 0; isolation: isolate;
+  position: relative; display: block; margin: 0; padding: 0; isolation: isolate; overflow-x: clip;
   background: var(--fd-dg-paper); color: var(--fd-dg-ink);
   font: 400 1rem/1.5 var(--fd-dg-sans); letter-spacing: -0.01em; text-align: left;
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
@@ -1387,18 +1387,52 @@ const css = `
   .fd-dg-cta-shot { min-height: 280px; }
 }
 @media (max-width: 720px) {
-  .fd-dg-wrap, .fd-dg-nav-in, .fd-dg-nav[data-condensed] .fd-dg-nav-in { padding: 0 20px; }
+  .fd-dg-wrap, .fd-dg-nav-in, .fd-dg-nav[data-condensed] .fd-dg-nav-in { padding: 0 18px; }
   .fd-dg-nav-right .fd-dg-btn-sm { display: none; }
-  .fd-dg-sheet { padding: 4px 28px 24px; }
-  .fd-dg-sec { padding: 72px 0; }
-  .fd-dg-hero { padding: 36px 0 64px; }
-  .fd-dg-prompt { height: 54px; padding-left: 16px; }
-  .fd-dg-chip { padding: 6px 14px; font-size: 0.8125rem; gap: 8px; }
-  .fd-dg-stats-row div { padding: 20px; }
-  .fd-dg-cta { padding-bottom: 72px; }
-  .fd-dg-cta-copy { padding: 32px 24px; }
+  .fd-dg-sheet { padding: 4px 24px 24px; }
+  .fd-dg-sec { padding: 64px 0; }
+  .fd-dg-hero { padding: 28px 0 56px; }
+  .fd-dg-h1 { font-size: clamp(2.35rem, 10vw, 3.25rem); line-height: 1.02; }
+  .fd-dg-h1 > span, .fd-dg-h1 > p { white-space: normal; }
+  .fd-dg-lede { margin-top: 16px; font-size: 1rem; }
+  .fd-dg-prompt-wrap { margin-top: 24px; max-width: 100%; }
+  .fd-dg-prompt { height: 52px; padding: 0 8px 0 14px; gap: 8px; }
+  .fd-dg-prompt input { font-size: 0.875rem; }
+  .fd-dg-prompt .fd-dg-btn-sm { height: 36px; padding: 0 14px; font-size: 0.8125rem; }
+  .fd-dg-hero-stage { max-width: 100%; overflow: hidden; padding: 8px 0 4px; }
+  .fd-dg-fan { width: 100%; max-width: 340px; aspect-ratio: 1 / 0.96; }
+  .fd-dg-fan-card { width: 62%; border-radius: 20px; }
+  .fd-dg-fan-card[data-pos="1"] { transform: translate(calc(-50% + 25%), calc(-50% + 3%)) rotate(4deg) scale(0.8); }
+  .fd-dg-fan-card[data-pos="2"] { transform: translate(calc(-50% - 25%), calc(-50% + 3%)) rotate(-4deg) scale(0.8); }
+  .fd-dg-chip { max-width: 100%; flex-wrap: wrap; justify-content: center; white-space: normal; padding: 8px 14px; font-size: 0.78rem; gap: 8px 10px; border-radius: 20px; }
+  .fd-dg-chip-label b { font-size: 0.8rem; }
+  .fd-dg-pills { width: 100%; justify-content: space-between; border-radius: 22px; }
+  .fd-dg-pills button { flex: 1 1 auto; justify-content: center; padding: 0 10px; height: 36px; font-size: 0.8125rem; }
+  .fd-dg-role-card { padding: 22px 18px; border-radius: 26px; gap: 22px; }
+  .fd-dg-role-media { height: 240px; border-radius: 20px; }
+  .fd-dg-stats-row { gap: 12px; }
+  .fd-dg-stats-row div { padding: 18px 16px; border-radius: 20px; }
+  .fd-dg-stats-row dt { font-size: clamp(1.65rem, 7vw, 2.25rem); }
+  .fd-dg-stats-row dd { font-size: 0.8125rem; }
+  .fd-dg-seg { width: 100%; max-width: 330px; }
+  .fd-dg-seg button { padding: 0 10px; font-size: 0.8125rem; gap: 5px; }
+  .fd-dg-seg em { font-size: 0.6875rem; }
+  .fd-dg-plan { padding: 24px 20px; border-radius: 24px; }
+  .fd-dg-faq summary { padding: 16px 18px; font-size: 0.9375rem; }
+  .fd-dg-faq details p { padding: 0 18px 18px; font-size: 0.875rem; }
+  .fd-dg-cta { padding-bottom: 64px; }
+  .fd-dg-cta-card { border-radius: 26px; }
+  .fd-dg-cta-copy { padding: 28px 20px; }
+  .fd-dg-cta-shot { min-height: 220px; }
   .fd-dg-foot-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fd-dg-foot-top > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .fd-dg-fan { max-width: 290px; }
+  .fd-dg-fan-card[data-pos="1"] { transform: translate(calc(-50% + 22%), calc(-50% + 3%)) rotate(4deg) scale(0.78); }
+  .fd-dg-fan-card[data-pos="2"] { transform: translate(calc(-50% - 22%), calc(-50% + 3%)) rotate(-4deg) scale(0.78); }
+  .fd-dg-chip-sep { display: none; }
+  .fd-dg-chip { gap: 8px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fd-dg *, .fd-dg *::before, .fd-dg *::after { animation: none !important; transition-duration: 0.01ms !important; }

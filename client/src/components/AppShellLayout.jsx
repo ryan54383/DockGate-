@@ -282,7 +282,7 @@ export default function AppShellLayout({
       )}
 
       {/* Main Right Column */}
-      <div className="relative z-10 flex-1 flex flex-col min-w-0">
+      <div className="relative z-10 flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip">
         {/* Mobile Floating Top Bar (< lg) */}
         <header className="lg:hidden sticky top-0 z-30 pt-3 px-4">
           <div className="rounded-full bg-white/75 backdrop-blur-xl ring-1 ring-white/95 shadow-[0_10px_28px_-12px_rgba(22,22,29,0.16)] px-3.5 h-13 py-2 flex items-center justify-between gap-3">
@@ -309,14 +309,14 @@ export default function AppShellLayout({
         {/* Spacious Content Canvas */}
         <main
           key={viewKey}
-          className="flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-7 space-y-6 animate-page-enter"
+          className="flex-1 max-w-[1320px] w-full min-w-0 mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-7 space-y-5 sm:space-y-6 animate-page-enter"
         >
           {!accountView &&
             (pageTitle ||
               headerActions ||
               (onSearchChange && !hideSearchBar)) && (
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div>
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 min-w-0">
+                <div className="min-w-0">
                   {pageTitle && (
                     <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#16161d] tracking-[-0.03em]">
                       {pageTitle}
