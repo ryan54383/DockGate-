@@ -37,6 +37,13 @@ export function AuthProvider({ children }) {
     return res.user;
   }
 
+  async function completeGoogle(payload) {
+    const res = await api.completeGoogle(payload);
+    if (res.token) setStoredToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
   async function verifySupplier(payload) {
     const res = await api.verifySupplier(payload);
     setUser(res.user);
@@ -57,7 +64,16 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, googleLogin, verifySupplier, register, logout }}
+      value={{
+        user,
+        loading,
+        login,
+        googleLogin,
+        completeGoogle,
+        verifySupplier,
+        register,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

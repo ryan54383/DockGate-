@@ -60,9 +60,10 @@ function BrandMark() {
 }
 
 export default function LoginPage({ initialMode = 'login', onBack, verifyOnly = false }) {
-  const { user, login, googleLogin, verifySupplier, register, logout } = useAuth();
+  const { user, login, googleLogin, completeGoogle, register, logout } = useAuth();
   const hasGoogleClient = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
   const [mode, setMode] = useState(initialMode);
+  const [onboardRole, setOnboardRole] = useState('supplier');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -79,7 +80,8 @@ export default function LoginPage({ initialMode = 'login', onBack, verifyOnly = 
     setSubmitting(true);
     try {
       if (verifyOnly) {
-        await verifySupplier({
+        await completeGoogle({
+          role: onboardRole,
           companyName,
           gstin,
           primaryPlate,
@@ -226,10 +228,10 @@ export default function LoginPage({ initialMode = 'login', onBack, verifyOnly = 
               </h1>
               <p className="text-sm text-[#4f4f5c] mt-1.5">
                 {verifyOnly
-                  ? `Signed in as ${user?.email}. Confirm your company GSTIN and fleet proof to unlock booking (5 starter drivers will be ready in Saved Fleet).`
+                  ? `Signed in as ${user?.email}. Choose your role to finish setting up your account.`
                   : mode === 'login'
-                  ? 'Keystone Cargo staff sign in with their assigned ID; suppliers can use email or Google.'
-                  : 'Any email works—verify your company GSTIN and proof of fleet ownership to book bays.'}
+                  ? 'Sign in with your email, or continue with Google for any role.'
+                  : 'Register your supplier company & fleet to start booking bays.'}
               </p>
             </div>
 
@@ -294,7 +296,30 @@ export default function LoginPage({ initialMode = 'login', onBack, verifyOnly = 
               onSubmit={handleSubmit}
               className="space-y-3.5 animate-page-enter"
             >
-              {(verifyOnly || mode === 'register') && (
+              {verifyOnly && (
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'supplier', label: 'Supplier' },
+                    { id: 'guard', label: 'Gate Guard' },
+                    { id: 'supervisor', label: 'Supervisor' },
+                  ].map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setOnboardRole(r.id)}
+                      className={`btn-press min-h-10 rounded-full text-xs font-semibold border transition-all ${
+                        onboardRole === r.id
+                          ? 'bg-[#16161d] border-[#16161d] text-white'
+                          : 'bg-[#f5f2ec] border-[#16161d]/10 text-[#2a2a33] hover:bg-white'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {((verifyOnly && onboardRole === 'supplier') || mode === 'register') && (
                 <>
                   <div className={`grid grid-cols-1 ${verifyOnly ? '' : 'sm:grid-cols-2'} gap-3`}>
                     {!verifyOnly && (
@@ -483,7 +508,7 @@ export default function LoginPage({ initialMode = 'login', onBack, verifyOnly = 
               {hasGoogleClient && (
                 <div className="space-y-2 pb-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a] text-center">
-                    Suppliers — Continue with Google
+                    Continue with Google
                   </p>
                   <div className="flex justify-center">
                     <GoogleLogin

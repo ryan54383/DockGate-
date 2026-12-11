@@ -66,6 +66,8 @@ export const api = {
   login: (body) => request('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   googleLogin: (credential) =>
     request('/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
+  completeGoogle: (body) =>
+    request('/auth/complete-google', { method: 'POST', body: JSON.stringify(body) }),
   verifySupplier: (body) =>
     request('/auth/verify-supplier', { method: 'POST', body: JSON.stringify(body) }),
   register: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),

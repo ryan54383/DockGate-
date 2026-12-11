@@ -595,6 +595,27 @@ export async function handleMockRequest(path, options = {}) {
     return { token: `mock:${newUser.id}`, user: newUser };
   }
 
+  if (pathname === '/auth/complete-google' && method === 'POST') {
+    const curUser = getCurrentMockUser();
+    if (!curUser) throw new Error('Authentication required');
+    curUser.role = body.role || 'supplier';
+    if (curUser.role === 'supplier') {
+      curUser.companyName = (body.companyName || `${curUser.name}'s Fleet`).trim();
+      curUser.gstin = (body.gstin || '').trim().toUpperCase();
+      curUser.primaryPlate = (body.primaryPlate || '').trim().toUpperCase();
+      curUser.fleetRcNumber = (body.fleetRcNumber || '').trim().toUpperCase();
+      curUser.warehouseId = null;
+      curUser.fleetVerified = true;
+      seedMockFleetForSupplier(curUser.id, curUser.primaryPlate, curUser.name);
+    } else {
+      curUser.warehouseId = WAREHOUSE._id;
+      curUser.companyName = WAREHOUSE.name;
+      curUser.fleetVerified = true;
+    }
+    saveMockState();
+    return { token: `mock:${curUser.id}`, user: curUser };
+  }
+
   if (pathname === '/auth/verify-supplier' && method === 'POST') {
     const curUser = getCurrentMockUser();
     if (!curUser) throw new Error('Authentication required');

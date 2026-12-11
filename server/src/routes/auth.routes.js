@@ -13,6 +13,7 @@ import {
   GSTIN_REGEX,
   seedSupplierFleet,
 } from '../services/keystoneBootstrap.js';
+import { Warehouse } from '../models/index.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = Router();
@@ -168,14 +169,6 @@ router.post(
     }
 
     const email = payload.email.toLowerCase();
-    if (email.endsWith(`@${FIRM_DOMAIN}`)) {
-      throw new AppError(
-        403,
-        'Keystone Cargo supervisors and guards must sign in using Email & Password.',
-        'STAFF_GOOGLE_DISABLED'
-      );
-    }
-
     let user = await User.findOne({ email });
     if (!user) {
       const randomPassword = crypto.randomBytes(24).toString('hex');
@@ -191,12 +184,6 @@ router.post(
       });
     } else if (!user.isActive) {
       throw new AppError(401, 'Account is disabled', 'ACCOUNT_DISABLED');
-    } else if (user.role !== ROLES.SUPPLIER) {
-      throw new AppError(
-        403,
-        'Google Sign-In is only enabled for Supplier accounts.',
-        'STAFF_GOOGLE_DISABLED'
-      );
     }
 
     const token = signToken(user);
@@ -204,6 +191,45 @@ router.post(
       token,
       user: sanitizeUser(user),
     });
+  })
+);
+
+router.post(
+  '/complete-google',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      role: z.enum([ROLES.SUPPLIER, ROLES.GUARD, ROLES.SUPERVISOR]),
+      companyName: z.string().trim().max(120).optional().default(''),
+      gstin: z.string().trim().max(20).optional().default(''),
+      primaryPlate: z.string().trim().max(24).optional().default(''),
+      fleetRcNumber: z.string().trim().max(40).optional().default(''),
+    });
+    const data = schema.parse(req.body || {});
+    const user = await User.findById(req.user._id);
+    if (!user) throw new AppError(404, 'User not found', 'NOT_FOUND');
+
+    user.role = data.role;
+    if (data.role === ROLES.SUPPLIER) {
+      user.companyName = data.companyName || `${user.name}'s Fleet`;
+      user.gstin = data.gstin.toUpperCase();
+      user.primaryPlate = data.primaryPlate.toUpperCase();
+      user.fleetRcNumber = data.fleetRcNumber.toUpperCase();
+      user.warehouseId = null;
+      user.fleetVerified = true;
+      await user.save();
+      await seedSupplierFleet(user._id, data.primaryPlate, user.name);
+    } else {
+      const wh = await Warehouse.findOne();
+      if (!wh) throw new AppError(500, 'No warehouse configured', 'NO_WAREHOUSE');
+      user.warehouseId = wh._id;
+      user.companyName = wh.name;
+      user.fleetVerified = true;
+      await user.save();
+    }
+
+    const token = signToken(user);
+    res.json({ token, user: sanitizeUser(user) });
   })
 );
 
