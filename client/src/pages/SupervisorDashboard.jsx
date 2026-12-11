@@ -1216,9 +1216,12 @@ export default function SupervisorDashboard() {
           {/* 4-Card Audit KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Total Events
-              </span>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                  Total Events
+                </span>
+                <span className="text-xs text-[#8b8b97]" aria-hidden="true">→</span>
+              </div>
               <p className="font-mono text-2xl font-bold text-[#16161d] mt-1 tabular-nums">
                 {eventsPagination.total || events.length}
               </p>
@@ -1227,20 +1230,26 @@ export default function SupervisorDashboard() {
               </p>
             </div>
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Gate Check-Ins
-              </span>
-              <p className="font-mono text-2xl font-bold text-[#16a34a] mt-1 tabular-nums">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                  Check-Ins Today
+                </span>
+                <span className="text-xs text-[#8b8b97]" aria-hidden="true">→</span>
+              </div>
+              <p className="font-mono text-2xl font-bold text-[#16161d] mt-1 tabular-nums">
                 {checkInEventsCount}
               </p>
               <p className="text-[11px] text-[#6e6e7a] mt-1">
-                Verified at main gate
+                {summary.pendingCount} pending approval
               </p>
             </div>
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Approvals
-              </span>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                  Approvals
+                </span>
+                <span className="text-xs text-[#8b8b97]" aria-hidden="true">→</span>
+              </div>
               <p className="font-mono text-2xl font-bold text-[#16161d] mt-1 tabular-nums">
                 {approvalEventsCount}
               </p>
@@ -1249,10 +1258,13 @@ export default function SupervisorDashboard() {
               </p>
             </div>
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Missed Slots
-              </span>
-              <p className="font-mono text-2xl font-bold text-[#9a3412] mt-1 tabular-nums">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                  Missed Slots
+                </span>
+                <span className="text-xs text-[#8b8b97]" aria-hidden="true">→</span>
+              </div>
+              <p className="font-mono text-2xl font-bold text-[#16161d] mt-1 tabular-nums">
                 {missedEventsCount}
               </p>
               <p className="text-[11px] text-[#6e6e7a] mt-1">
