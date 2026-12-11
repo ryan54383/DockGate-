@@ -42,9 +42,8 @@ router.get(
 
     const bays = await Bay.find({
       warehouseId: warehouse._id,
-      status: 'ACTIVE',
     })
-      .select('_id bayCode name dockType maxWeightKg')
+      .select('_id bayCode name dockType maxWeightKg status')
       .sort({ bayCode: 1 })
       .lean();
 

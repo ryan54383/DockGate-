@@ -720,9 +720,7 @@ export async function handleMockRequest(path, options = {}) {
   if (pathname === '/slots' && method === 'GET') {
     const dateStr = params.get('date') || todayIstDateStr();
     const targetWh = findWarehouse(params.get('warehouseId'));
-    const activeBays = bays.filter(
-      (b) => b.warehouseId === targetWh._id && b.status === 'ACTIVE'
-    );
+    const activeBays = bays.filter((b) => b.warehouseId === targetWh._id);
 
     const baySlots = activeBays.map((bay) => {
       const slots = [];

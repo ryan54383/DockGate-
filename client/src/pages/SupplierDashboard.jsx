@@ -52,6 +52,7 @@ export default function SupplierDashboard() {
   const [slotGrid, setSlotGrid] = useState(null);
   const [selectedHourIso, setSelectedHourIso] = useState('');
   const [selectedDockType, setSelectedDockType] = useState('STANDARD');
+  const [selectedBayId, setSelectedBayId] = useState('');
   const [bookings, setBookings] = useState([]);
   const [savedTrucks, setSavedTrucks] = useState([]);
   const [openChallans, setOpenChallans] = useState([]);
@@ -113,6 +114,8 @@ export default function SupplierDashboard() {
   useEffect(() => {
     if (warehouseId && date) {
       loadSlots();
+      const timer = setInterval(loadSlots, 30000);
+      return () => clearInterval(timer);
     }
   }, [warehouseId, date]);
 
@@ -214,9 +217,12 @@ export default function SupplierDashboard() {
     if (!slotGrid?.bays?.length) return [];
     const now = Date.now();
     const matchingBays = slotGrid.bays.filter(
-      ({ bay }) => bay.dockType === selectedDockType
+      ({ bay }) => bay.dockType === selectedDockType && bay.status === 'ACTIVE'
     );
-    const sourceBays = matchingBays.length > 0 ? matchingBays : slotGrid.bays;
+    const activeFallback = slotGrid.bays.filter(
+      ({ bay }) => bay.status === 'ACTIVE'
+    );
+    const sourceBays = matchingBays.length > 0 ? matchingBays : activeFallback;
 
     let list = slotGrid.bays[0].slots.map((s) => {
       const openCount = sourceBays.filter(({ slots }) => {
@@ -250,7 +256,7 @@ export default function SupplierDashboard() {
     }
     return TRUCK_TYPES.map((card) => {
       const openCount = slotGrid.bays.filter(({ bay, slots }) => {
-        if (bay.dockType !== card.dockType) return false;
+        if (bay.dockType !== card.dockType || bay.status !== 'ACTIVE') return false;
         const match = slots.find((s) => s.slotStart === selectedHourIso);
         return match?.status === 'AVAILABLE';
       }).length;
@@ -291,11 +297,12 @@ export default function SupplierDashboard() {
     try {
       const res = await api.createBooking({
         warehouseId,
-        dockType: selectedDockType,
+        ...(selectedBayId ? { bayId: selectedBayId } : { dockType: selectedDockType }),
         slotStart: selectedHourIso,
         ...form,
       });
       setLastCreated(res.booking || null);
+      setSelectedBayId('');
       setForm({
         plateNumber: '',
         driverName: '',
@@ -743,6 +750,80 @@ export default function SupplierDashboard() {
                         </button>
                       );
                     })}
+                  </div>
+                )}
+
+                {/* Live Bay Status for Selected Slot */}
+                {slotGrid?.bays?.length > 0 && selectedHourIso && (
+                  <div className="pt-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                        Live Bay Status (Selected Slot)
+                      </span>
+                      {selectedBayId && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBayId('')}
+                          className="text-[11px] font-semibold text-[#8a3f14] hover:underline"
+                        >
+                          Reset to Auto-assign
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {slotGrid.bays.map(({ bay, slots }) => {
+                        const isClosed = bay.status !== 'ACTIVE';
+                        const match = slots.find(
+                          (s) => s.slotStart === selectedHourIso
+                        );
+                        const isOccupied =
+                          !isClosed && match?.status !== 'AVAILABLE';
+                        const isOpen = !isClosed && !isOccupied;
+                        const pinned = selectedBayId === bay._id;
+                        return (
+                          <button
+                            key={bay._id}
+                            type="button"
+                            disabled={!isOpen}
+                            onClick={() =>
+                              setSelectedBayId(pinned ? '' : bay._id)
+                            }
+                            className={`rounded-[14px] border p-2.5 text-left transition-all disabled:cursor-not-allowed ${
+                              pinned
+                                ? 'bg-[#16161d] border-[#16161d] text-white'
+                                : isClosed
+                                ? 'bg-[#fff7ed] border-[#fed7aa] text-[#9a3412]'
+                                : isOccupied
+                                ? 'bg-[#f5f2ec]/70 border-[#16161d]/10 text-[#6e6e7a]'
+                                : 'bg-white border-[#16161d]/10 text-[#16161d] hover:border-[#16a34a]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="font-mono text-xs font-bold">
+                                {bay.bayCode}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-semibold ${
+                                  pinned
+                                    ? 'bg-white/20 text-white'
+                                    : isClosed
+                                    ? 'bg-[#c2410c] text-white'
+                                    : isOccupied
+                                    ? 'bg-[#16161d] text-white'
+                                    : 'bg-[#16a34a] text-white'
+                                }`}
+                              >
+                                {isClosed
+                                  ? 'Closed'
+                                  : isOccupied
+                                  ? 'Occupied'
+                                  : 'Open'}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
