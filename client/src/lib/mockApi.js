@@ -561,36 +561,57 @@ export async function handleMockRequest(path, options = {}) {
 
   if (pathname === '/auth/register' && method === 'POST') {
     const email = (body.email || '').trim().toLowerCase();
-    if (email.endsWith(`@${FIRM_DOMAIN}`)) {
-      throw new Error(
-        'Keystone Cargo staff accounts are pre-assigned. Use Sign In with your assigned ID.'
-      );
-    }
+    const role = body.role || 'supplier';
     const existing = USERS.find((u) => u.email.toLowerCase() === email);
     if (existing) throw new Error('Email is already registered');
-    if (!GSTIN_REGEX.test((body.gstin || '').trim())) {
-      throw new Error('Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)');
-    }
-    if ((body.primaryPlate || '').trim().length < 4 || (body.fleetRcNumber || '').trim().length < 4) {
-      throw new Error('Enter your primary truck plate and RC / fleet registration #');
-    }
+
     const newId = `u-${Date.now()}`;
-    const newUser = {
-      id: newId,
-      _id: newId,
-      email,
-      password: body.password,
-      name: body.name,
-      companyName: body.companyName,
-      gstin: body.gstin.trim().toUpperCase(),
-      primaryPlate: body.primaryPlate.trim().toUpperCase(),
-      fleetRcNumber: body.fleetRcNumber.trim().toUpperCase(),
-      fleetVerified: true,
-      role: 'supplier',
-      warehouseId: null,
-    };
-    USERS.push(newUser);
-    seedMockFleetForSupplier(newId, newUser.primaryPlate, newUser.name);
+    let newUser;
+    if (role === 'supplier') {
+      if (!GSTIN_REGEX.test((body.gstin || '').trim())) {
+        throw new Error('Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)');
+      }
+      if ((body.primaryPlate || '').trim().length < 4 || (body.fleetRcNumber || '').trim().length < 4) {
+        throw new Error('Enter your primary truck plate and RC / fleet registration #');
+      }
+      newUser = {
+        id: newId,
+        _id: newId,
+        email,
+        password: body.password,
+        name: body.name,
+        companyName: body.companyName,
+        gstin: body.gstin.trim().toUpperCase(),
+        primaryPlate: body.primaryPlate.trim().toUpperCase(),
+        fleetRcNumber: body.fleetRcNumber.trim().toUpperCase(),
+        fleetVerified: true,
+        role: 'supplier',
+        warehouseId: null,
+      };
+      USERS.push(newUser);
+      seedMockFleetForSupplier(newId, newUser.primaryPlate, newUser.name);
+    } else {
+      const cleanId = (body.staffId || '').trim().toUpperCase();
+      if (role === 'guard' && !/^GRD(0[1-9]|1[0-9]|20)$/.test(cleanId)) {
+        throw new Error('Enter a valid Guard Badge ID between GRD01 and GRD20');
+      }
+      if (role === 'supervisor' && !/^SUP0[1-2]$/.test(cleanId)) {
+        throw new Error('Enter a valid Supervisor Manager ID (SUP01 or SUP02)');
+      }
+      newUser = {
+        id: newId,
+        _id: newId,
+        email,
+        password: body.password,
+        name: body.name,
+        companyName: WAREHOUSE.name,
+        staffId: cleanId,
+        fleetVerified: true,
+        role,
+        warehouseId: WAREHOUSE._id,
+      };
+      USERS.push(newUser);
+    }
     saveMockState();
     return { token: `mock:${newUser.id}`, user: newUser };
   }

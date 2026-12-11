@@ -25,17 +25,17 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-const registerSupplierSchema = z.object({
+const registerSchema = z.object({
+  role: z.enum([ROLES.SUPPLIER, ROLES.GUARD, ROLES.SUPERVISOR]).optional().default(ROLES.SUPPLIER),
   email: z.string().email(),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   name: z.string().min(2).max(100),
-  companyName: z.string().min(2).max(120),
-  gstin: z
-    .string()
-    .trim()
-    .regex(GSTIN_REGEX, 'Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)'),
-  primaryPlate: z.string().trim().min(4, 'Enter a valid truck plate number').max(24),
-  fleetRcNumber: z.string().trim().min(4, 'Enter a valid RC / fleet registration #').max(40),
+  companyName: z.string().trim().max(120).optional().default(''),
+  gstin: z.string().trim().max(20).optional().default(''),
+  primaryPlate: z.string().trim().max(24).optional().default(''),
+  fleetRcNumber: z.string().trim().max(40).optional().default(''),
+  staffId: z.string().trim().max(24).optional().default(''),
+  warehouseCode: z.string().trim().max(32).optional().default(''),
 });
 
 const verifySupplierSchema = z.object({
@@ -106,35 +106,79 @@ router.post(
   '/register',
   authLimiter,
   asyncHandler(async (req, res) => {
-    const data = registerSupplierSchema.parse(req.body);
+    const data = registerSchema.parse(req.body);
     const email = data.email.trim().toLowerCase();
-    if (email.endsWith(`@${FIRM_DOMAIN}`)) {
-      throw new AppError(
-        403,
-        'Keystone Cargo staff accounts are pre-assigned. Use Sign In with your assigned ID.',
-        'STAFF_SIGNUP_BLOCKED'
-      );
-    }
     const existing = await User.findOne({ email }).lean();
     if (existing) {
       throw new AppError(409, 'Email is already registered', 'EMAIL_IN_USE');
     }
 
     const passwordHash = await User.hashPassword(data.password);
-    const user = await User.create({
-      email,
-      passwordHash,
-      name: data.name,
-      companyName: data.companyName,
-      gstin: data.gstin.toUpperCase(),
-      primaryPlate: data.primaryPlate.toUpperCase(),
-      fleetRcNumber: data.fleetRcNumber.toUpperCase(),
-      fleetVerified: true,
-      role: ROLES.SUPPLIER,
-      warehouseId: null,
-    });
+    let user;
 
-    await seedSupplierFleet(user._id, data.primaryPlate, data.name);
+    if (data.role === ROLES.SUPPLIER) {
+      if (!data.companyName || data.companyName.length < 2) {
+        throw new AppError(400, 'Company name is required', 'INVALID_COMPANY');
+      }
+      if (!GSTIN_REGEX.test(data.gstin)) {
+        throw new AppError(
+          400,
+          'Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)',
+          'INVALID_GSTIN'
+        );
+      }
+      if (data.primaryPlate.length < 4 || data.fleetRcNumber.length < 4) {
+        throw new AppError(
+          400,
+          'Primary truck plate and Vehicle RC # are required',
+          'INVALID_FLEET_PROOF'
+        );
+      }
+      user = await User.create({
+        email,
+        passwordHash,
+        name: data.name,
+        companyName: data.companyName,
+        gstin: data.gstin.toUpperCase(),
+        primaryPlate: data.primaryPlate.toUpperCase(),
+        fleetRcNumber: data.fleetRcNumber.toUpperCase(),
+        fleetVerified: true,
+        role: ROLES.SUPPLIER,
+        warehouseId: null,
+      });
+      await seedSupplierFleet(user._id, data.primaryPlate, data.name);
+    } else {
+      const cleanId = data.staffId.toUpperCase();
+      if (data.role === ROLES.GUARD && !/^GRD(0[1-9]|1[0-9]|20)$/.test(cleanId)) {
+        throw new AppError(
+          400,
+          'Enter a valid Guard Badge ID between GRD01 and GRD20',
+          'INVALID_STAFF_ID'
+        );
+      }
+      if (data.role === ROLES.SUPERVISOR && !/^SUP0[1-2]$/.test(cleanId)) {
+        throw new AppError(
+          400,
+          'Enter a valid Supervisor Manager ID (SUP01 or SUP02)',
+          'INVALID_STAFF_ID'
+        );
+      }
+      const wh =
+        (data.warehouseCode
+          ? await Warehouse.findOne({ code: data.warehouseCode.toUpperCase() })
+          : null) || (await Warehouse.findOne());
+      if (!wh) throw new AppError(500, 'No warehouse configured', 'NO_WAREHOUSE');
+      user = await User.create({
+        email,
+        passwordHash,
+        name: data.name,
+        companyName: wh.name,
+        staffId: cleanId,
+        fleetVerified: true,
+        role: data.role,
+        warehouseId: wh._id,
+      });
+    }
 
     const token = signToken(user);
     res.status(201).json({
