@@ -154,23 +154,19 @@ export async function ensureKeystoneRoster() {
     await User.insertMany(docs, { ordered: false }).catch(() => {});
   }
 
-  // Ensure demo supplier exists for Quick Switch
-  const demoSupEmail = 'supplier1@acme-logistics.local';
-  let demoSup = await User.findOne({ email: demoSupEmail });
-  if (!demoSup) {
-    const passwordHash = await User.hashPassword('DockGate123!');
-    demoSup = await User.create({
-      email: demoSupEmail,
-      passwordHash,
-      name: 'Priya Nair',
-      role: ROLES.SUPPLIER,
-      companyName: 'Acme Logistics Ltd.',
-      gstin: '27AABCU9603R1ZM',
-      primaryPlate: 'KA-01-HG-4421',
-      fleetRcNumber: 'RC-KA01-2026-881',
-      fleetVerified: true,
-      warehouseId: null,
-    });
-    await seedSupplierFleet(demoSup._id, 'KA-01-HG-4421', 'Priya Nair');
+  // Remove legacy .local demo users so only real registered accounts + Keystone staff exist
+  const legacyDemoEmails = [
+    'supervisor@dockgate.local',
+    'guard@dockgate.local',
+    'supplier1@acme-logistics.local',
+    'supplier2@veridian-freight.local',
+  ];
+  const legacyUsers = await User.find({ email: { $in: legacyDemoEmails } })
+    .select('_id')
+    .lean();
+  if (legacyUsers.length > 0) {
+    const legacyIds = legacyUsers.map((u) => u._id);
+    await Truck.deleteMany({ supplierId: { $in: legacyIds } }).catch(() => {});
+    await User.deleteMany({ _id: { $in: legacyIds } }).catch(() => {});
   }
 }

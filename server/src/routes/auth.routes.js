@@ -18,7 +18,6 @@ import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = Router();
 const authLimiter = createRateLimiter({ windowMs: 60_000, max: 30 });
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || '');
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -195,7 +194,7 @@ router.post(
     const { credential } = z
       .object({ credential: z.string().min(1) })
       .parse(req.body || {});
-    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
     if (!clientId) {
       throw new AppError(
         500,
@@ -204,11 +203,21 @@ router.post(
       );
     }
 
-    const ticket = await googleClient.verifyIdToken({
-      idToken: credential,
-      audience: clientId,
-    });
-    const payload = ticket.getPayload();
+    let payload;
+    try {
+      const googleClient = new OAuth2Client(clientId);
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: clientId,
+      });
+      payload = ticket.getPayload();
+    } catch (verifyErr) {
+      throw new AppError(
+        401,
+        `Google sign-in verification failed: ${verifyErr?.message || 'invalid token or client ID mismatch'}`,
+        'INVALID_GOOGLE_TOKEN'
+      );
+    }
     if (!payload?.email) {
       throw new AppError(401, 'Invalid Google token', 'INVALID_GOOGLE_TOKEN');
     }

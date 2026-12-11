@@ -35,40 +35,73 @@ export function isOfflinePreview() {
 }
 
 async function request(path, options = {}) {
+  const isProd = Boolean(import.meta.env?.PROD);
   const token = getStoredToken();
 
-  // If already in offline preview session, stay in mock mode consistently
+  // Never stay stuck in mock mode on a live production deployment
   if (token && token.startsWith('mock:')) {
-    return handleMockRequest(path, options);
+    if (isProd) {
+      setStoredToken(null);
+    } else {
+      return handleMockRequest(path, options);
+    }
   }
 
+  const activeToken = getStoredToken();
   const headers = {
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
     ...(options.headers || {}),
   };
 
+  // In production, retry transient 502/503/504 or network errors once Render wakes up
+  const maxAttempts = isProd ? 3 : 1;
   let res;
-  try {
-    res = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers,
-    });
-  } catch {
-    return handleMockRequest(path, options);
+  let lastNetworkErr;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+      });
+      if (isProd && [502, 503, 504].includes(res.status) && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 2500));
+        continue;
+      }
+      break;
+    } catch (err) {
+      lastNetworkErr = err;
+      if (isProd && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 2500));
+        continue;
+      }
+    }
+  }
+
+  if (!res) {
+    if (!isProd) {
+      return handleMockRequest(path, options);
+    }
+    throw new Error(
+      lastNetworkErr?.message ||
+        'Server is waking up or unreachable. Please try again in a few seconds.'
+    );
   }
 
   const data = await res.json().catch(() => ({}));
 
-  // If Vite proxy returned 500/502/504 because port 5000 is down (no JSON error payload),
-  // seamlessly fall back to offline preview mode so UI design & testing are never blocked.
-  if (res.status >= 500 && !data?.error?.code) {
+  // In local dev only, fall back to offline mock if local port 5000 is down.
+  // In production, surface the real server error so signups always hit MongoDB.
+  if (!isProd && res.status >= 500 && !data?.error?.code) {
     return handleMockRequest(path, options);
   }
 
   if (!res.ok) {
     const message =
-      data?.error?.message || `Request failed with status ${res.status}`;
+      data?.error?.message ||
+      (res.status >= 502
+        ? 'Backend server is waking up. Please wait a moment and try again.'
+        : `Request failed with status ${res.status}`);
     const err = new Error(message);
     err.status = res.status;
     err.code = data?.error?.code;
