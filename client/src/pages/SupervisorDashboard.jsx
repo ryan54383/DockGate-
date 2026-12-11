@@ -642,9 +642,8 @@ export default function SupervisorDashboard() {
             {/* KPI 1: Bays Operational */}
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)] flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
                   Bays Operational
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
                 </span>
               </div>
               <p className="flex items-baseline gap-1.5">
@@ -683,9 +682,8 @@ export default function SupervisorDashboard() {
 
             {/* KPI 2: Trucks at Dock */}
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)] flex flex-col justify-between gap-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
                 Trucks at Dock
-                <span className="w-1.5 h-1.5 rounded-full bg-[#e8862a]" />
               </span>
               <p className="font-mono text-2xl font-bold text-[#8a3f14] tabular-nums">
                 {summary.atDockCount}
@@ -696,7 +694,6 @@ export default function SupervisorDashboard() {
                     ? `${summary.atDockCount} active at bay`
                     : 'No trucks docked'}
                 </span>
-                <span className="w-2 h-2 rounded-full bg-[#16a34a] shrink-0" />
               </div>
             </div>
 

@@ -730,7 +730,7 @@ export default function SupplierDashboard() {
                             {slot.startLabel}
                           </div>
                           <div
-                            className={`text-[10px] font-semibold mt-0.5 flex items-center gap-1 ${
+                            className={`text-[10px] font-semibold mt-0.5 ${
                               active
                                 ? 'text-[#f7dcb8]'
                                 : full
@@ -738,15 +738,6 @@ export default function SupplierDashboard() {
                                 : 'text-[#16a34a]'
                             }`}
                           >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                active
-                                  ? 'bg-[#f7dcb8]'
-                                  : full
-                                  ? 'bg-[#cbd5e1]'
-                                  : 'bg-[#16a34a]'
-                              }`}
-                            />
                             {full ? 'Full' : `${slot.openCount} open`}
                           </div>
                         </button>

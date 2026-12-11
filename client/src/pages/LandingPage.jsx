@@ -587,11 +587,6 @@ function Hero({ onNavigateLogin }) {
 
           <div className="fd-dg-stage-dock">
             <Glass className="fd-dg-chip" radius={9999} bezel={12} strength={28}>
-              <span
-                className="fd-dg-chip-dot"
-                style={{ background: slide.dot }}
-                aria-hidden="true"
-              />
               <span className="fd-dg-chip-label">
                 <span>Facility</span>
                 <b>{slide.label}</b>
@@ -762,7 +757,6 @@ function RoleShowcase({ onNavigateLogin }) {
             <Pic id={role.photo} />
             <div className="fd-dg-role-pill">
               <Glass className="fd-dg-chip" radius={9999} bezel={12} strength={26}>
-                <span className="fd-dg-chip-dot" style={{ background: '#16a34a' }} />
                 <span>{role.pill}</span>
               </Glass>
             </div>

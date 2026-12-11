@@ -90,8 +90,7 @@ export default function AppShellLayout({
             <h1 className="font-display text-[15px] font-bold tracking-tight text-[#16161d] leading-none">
               DockGate
             </h1>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#4f4f5c] mt-1 leading-none">
-              <span className={`w-1.5 h-1.5 rounded-full ${rolePill.dot}`} />
+            <span className="inline-flex items-center text-[11px] font-medium text-[#4f4f5c] mt-1 leading-none">
               {rolePill.label}
             </span>
           </div>
@@ -318,8 +317,7 @@ export default function AppShellLayout({
                 DockGate
               </span>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#f5f2ec] text-[11px] font-semibold text-[#2a2a33]">
-              <span className={`w-1.5 h-1.5 rounded-full ${rolePill.dot}`} />
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#f5f2ec] text-[11px] font-semibold text-[#2a2a33]">
               {rolePill.label}
             </span>
           </div>

@@ -117,10 +117,6 @@ export default function WarehouseMap({
     <section className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
       <div className="px-5 py-3.5 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span
-            className="w-2 h-2 rounded-full bg-[#16a34a] animate-pulse-subtle shrink-0"
-            aria-hidden="true"
-          />
           <h3 className="font-display text-sm font-semibold text-[#16161d] truncate">
             {title}
           </h3>
