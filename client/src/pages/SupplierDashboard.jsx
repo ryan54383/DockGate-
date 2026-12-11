@@ -23,6 +23,9 @@ import AppShellLayout from '../components/AppShellLayout.jsx';
 import SearchableSelect from '../components/SearchableSelect.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import WarehouseMap from '../components/WarehouseMap.jsx';
+import GlareHover from '../components/reactbits/GlareHover/GlareHover.jsx';
+import Magnet from '../components/reactbits/Magnet/Magnet.jsx';
+import SpotlightCard from '../components/reactbits/SpotlightCard/SpotlightCard.jsx';
 import { api } from '../lib/api.js';
 import {
   formatLocalDate,
@@ -749,7 +752,17 @@ export default function SupplierDashboard() {
                             : 'border-[#16161d]/[0.08] bg-[#f5f2ec]/70 hover:bg-white'
                         }`}
                       >
-                        <div className="relative h-28 sm:h-32 w-full overflow-hidden bg-[#eae6de]">
+                        <GlareHover
+                          width="100%"
+                          height="auto"
+                          borderRadius="0px"
+                          glareColor="#ffffff"
+                          glareOpacity={0.3}
+                          glareAngle={-35}
+                          glareSize={36}
+                          transitionDuration={600}
+                          className="relative h-28 sm:h-32 w-full overflow-hidden bg-[#eae6de] border-0"
+                        >
                           <img
                             src={truck.image}
                             alt={truck.label}
@@ -773,7 +786,7 @@ export default function SupplierDashboard() {
                           <span className="absolute bottom-2 left-2.5 font-mono text-xs font-bold text-white">
                             {truck.plateNumber}
                           </span>
-                        </div>
+                        </GlareHover>
                         <div className="p-3 space-y-1.5">
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="text-[#6e6e7a] font-medium">
@@ -976,17 +989,19 @@ export default function SupplierDashboard() {
                     </span>
                   )}
                 </div>
-                <button
-                  type="submit"
-                  disabled={
-                    submitting || !selectedHourIso || !selectedFleet?.nextDriver
-                  }
-                  className="btn-press w-full sm:w-auto min-h-11 px-6 py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-sm font-medium shadow-[0_12px_24px_-12px_rgba(22,22,29,0.5)] disabled:opacity-50"
-                >
-                  {submitting
-                    ? 'Dispatching...'
-                    : '3. Confirm & Send PIN to Driver'}
-                </button>
+                <Magnet padding={45} magnetStrength={5} disabled={submitting || !selectedHourIso || !selectedFleet?.nextDriver}>
+                  <button
+                    type="submit"
+                    disabled={
+                      submitting || !selectedHourIso || !selectedFleet?.nextDriver
+                    }
+                    className="btn-press w-full sm:w-auto min-h-11 px-6 py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-sm font-medium shadow-[0_12px_24px_-12px_rgba(22,22,29,0.5)] disabled:opacity-50"
+                  >
+                    {submitting
+                      ? 'Dispatching...'
+                      : '3. Confirm & Send PIN to Driver'}
+                  </button>
+                </Magnet>
               </div>
             </form>
           </section>
@@ -1730,9 +1745,18 @@ export default function SupplierDashboard() {
                     (d) => d.onTrip
                   );
                   return (
-                    <article
+                    <SpotlightCard
                       key={truck.id}
-                      className="bg-white/88 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.28)] flex flex-col justify-between gap-4"
+                      theme="light"
+                      spotlightColor="#8a3f14"
+                      intensity={0.09}
+                      spotlightSize={220}
+                      borderGlow={0.35}
+                      style={{
+                        '--spotlight-card-surface': 'rgba(255, 255, 255, 0.88)',
+                        '--spotlight-card-shadow': '0 20px 40px -30px rgba(40, 28, 16, 0.28)',
+                      }}
+                      className="backdrop-blur-md ring-1 ring-white/95 !rounded-[24px] !p-5 flex flex-col justify-between gap-4"
                     >
                       <div className="space-y-4">
                         {/* Top Row: Plate + Type Badge + Delete */}
@@ -1810,7 +1834,7 @@ export default function SupplierDashboard() {
                           Active{assignedToday ? ' · Assigned today' : ''}
                         </span>
                       </div>
-                    </article>
+                    </SpotlightCard>
                   );
                 })}
               </div>

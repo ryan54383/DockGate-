@@ -17,6 +17,8 @@ import {
 import AppShellLayout from '../components/AppShellLayout.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import WarehouseMap from '../components/WarehouseMap.jsx';
+import CountUp from '../components/reactbits/CountUp/CountUp.jsx';
+import SpotlightCard from '../components/reactbits/SpotlightCard/SpotlightCard.jsx';
 import { api } from '../lib/api.js';
 import {
   formatLocalDateTime,
@@ -646,14 +648,27 @@ export default function GuardDashboard() {
             {bayOccupancy.map((b) => {
               const isClosed = b.status !== 'ACTIVE';
               return (
-                <div
+                <SpotlightCard
                   key={b.code}
-                  className={`rounded-[20px] border p-4 space-y-2 ${
-                    isClosed
-                      ? 'bg-[#fff7ed] border-[#fed7aa]'
+                  theme="light"
+                  spotlightColor={isClosed ? '#c2410c' : '#8a3f14'}
+                  intensity={0.09}
+                  spotlightSize={190}
+                  borderGlow={0.3}
+                  style={{
+                    '--spotlight-card-surface': isClosed
+                      ? '#fff7ed'
                       : b.docked
-                      ? 'bg-white border-[#16161d]/20 shadow-xs'
-                      : 'bg-[#f5f2ec]/75 border-[#16161d]/[0.08]'
+                      ? '#ffffff'
+                      : 'rgba(245, 242, 236, 0.78)',
+                    '--spotlight-card-shadow': '0 10px 24px -18px rgba(22, 22, 29, 0.16)',
+                  }}
+                  className={`!rounded-[20px] !p-4 border space-y-2 ${
+                    isClosed
+                      ? 'border-[#fed7aa]'
+                      : b.docked
+                      ? 'border-[#16161d]/20'
+                      : 'border-[#16161d]/[0.08]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -694,7 +709,7 @@ export default function GuardDashboard() {
                       Clear for incoming traffic
                     </p>
                   )}
-                </div>
+                </SpotlightCard>
               );
             })}
           </div>
@@ -767,7 +782,7 @@ export default function GuardDashboard() {
                 Total Scheduled Today
               </span>
               <p className="font-mono text-3xl font-bold text-[#16161d] mt-1 tabular-nums">
-                {vehicles.length}
+                <CountUp to={vehicles.length} duration={0.8} trigger="load" />
               </p>
             </div>
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
@@ -775,7 +790,7 @@ export default function GuardDashboard() {
                 Awaiting Arrival
               </span>
               <p className="font-mono text-3xl font-bold text-[#8a3f14] mt-1 tabular-nums">
-                {arrivingCount}
+                <CountUp to={arrivingCount} duration={0.8} trigger="load" />
               </p>
             </div>
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">

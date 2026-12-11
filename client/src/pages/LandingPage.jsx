@@ -6,6 +6,10 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, version } from 'react';
 import BrandMark from '../components/BrandMark.jsx';
+import BlurText from '../components/reactbits/BlurText/BlurText.jsx';
+import ReactBitsCountUp from '../components/reactbits/CountUp/CountUp.jsx';
+import Magnet from '../components/reactbits/Magnet/Magnet.jsx';
+import GlareHover from '../components/reactbits/GlareHover/GlareHover.jsx';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -510,12 +514,16 @@ function Hero({ onNavigateLogin }) {
             DockGate · Loading-bay &amp; gate-pass SaaS
           </p>
           <h1 className="fd-dg-h1">
-            <span className="fd-dg-in" style={{ '--d': '70ms' }}>
-              Docks,
-            </span>{' '}
-            <span className="fd-dg-in" style={{ '--d': '140ms' }}>
-              on schedule.
-            </span>
+            <BlurText
+              text="Docks, on schedule."
+              delay={110}
+              animateBy="words"
+              direction="top"
+              stepDuration={0.35}
+              blur={8}
+              distance={26}
+              trigger="load"
+            />
           </h1>
           <p className="fd-dg-lede fd-dg-in" style={{ '--d': '210ms' }}>
             Book 1-hour unloading slots across your warehouses, issue instant
@@ -539,13 +547,15 @@ function Hero({ onNavigateLogin }) {
                 placeholder={slide.prompt}
                 autoComplete="off"
               />
-              <button
-                type="submit"
-                className="fd-dg-btn fd-dg-btn-sm"
-                data-busy={busy || undefined}
-              >
-                {busy ? 'Opening…' : 'Book slot'}
-              </button>
+              <Magnet padding={40} magnetStrength={5}>
+                <button
+                  type="submit"
+                  className="fd-dg-btn fd-dg-btn-sm"
+                  data-busy={busy || undefined}
+                >
+                  {busy ? 'Opening…' : 'Book slot'}
+                </button>
+              </Magnet>
             </Glass>
           </form>
 
@@ -743,18 +753,32 @@ function RoleShowcase({ onNavigateLogin }) {
               ))}
             </ul>
             <div className="fd-dg-role-act">
-              <button
-                type="button"
-                onClick={() => onNavigateLogin('login')}
-                className="fd-dg-btn"
-              >
-                Open {role.label} Portal
-              </button>
+              <Magnet padding={55} magnetStrength={4}>
+                <button
+                  type="button"
+                  onClick={() => onNavigateLogin('login')}
+                  className="fd-dg-btn"
+                >
+                  Open {role.label} Portal
+                </button>
+              </Magnet>
             </div>
           </div>
 
           <div className="fd-dg-role-media">
-            <Pic id={role.photo} />
+            <GlareHover
+              width="100%"
+              height="100%"
+              borderRadius="24px"
+              glareColor="#ffffff"
+              glareOpacity={0.28}
+              glareAngle={-35}
+              glareSize={35}
+              transitionDuration={700}
+              className="w-full h-full"
+            >
+              <Pic id={role.photo} />
+            </GlareHover>
             <div className="fd-dg-role-pill">
               <Glass className="fd-dg-chip" radius={9999} bezel={12} strength={26}>
                 <span>{role.pill}</span>
@@ -768,53 +792,6 @@ function RoleShowcase({ onNavigateLogin }) {
 }
 
 /* ─────────────────────────── count-up stats ─────────────────────────── */
-
-function CountUp({ to, dec = 0, suf = '' }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const fmt = (n) =>
-      n.toLocaleString('en-US', {
-        minimumFractionDigits: dec,
-        maximumFractionDigits: dec,
-      }) + suf;
-    if (reducedMotion() || typeof IntersectionObserver === 'undefined') {
-      el.textContent = fmt(to);
-      return;
-    }
-    el.textContent = fmt(0);
-    let raf = 0;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        io.disconnect();
-        const start = performance.now();
-        const tick = (now) => {
-          const t = clamp01((now - start) / 1300);
-          el.textContent = fmt(t >= 1 ? to : to * (1 - Math.pow(2, -10 * t)));
-          if (t < 1) raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-      },
-      { threshold: 0.5 }
-    );
-    io.observe(el);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [to, dec, suf]);
-  return (
-    <span ref={ref}>
-      {to.toLocaleString('en-US', {
-        minimumFractionDigits: dec,
-        maximumFractionDigits: dec,
-      })}
-      {suf}
-    </span>
-  );
-}
 
 function Stats() {
   const items = [
@@ -830,7 +807,14 @@ function Stats() {
           {items.map((s, n) => (
             <div key={s.label} data-reveal="" style={{ '--i': n }}>
               <dt>
-                <CountUp to={s.to} dec={s.dec} suf={s.suf} />
+                <ReactBitsCountUp
+                  to={s.to}
+                  decimals={s.dec}
+                  suffix={s.suf}
+                  duration={1.3}
+                  easing="expo"
+                  replayOnHover
+                />
               </dt>
               <dd>{s.label}</dd>
             </div>

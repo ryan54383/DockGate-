@@ -20,6 +20,8 @@ import AppShellLayout from '../components/AppShellLayout.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import SupervisorAnalyticsCharts from '../components/SupervisorAnalyticsCharts.jsx';
 import WarehouseMap from '../components/WarehouseMap.jsx';
+import CountUp from '../components/reactbits/CountUp/CountUp.jsx';
+import Magnet from '../components/reactbits/Magnet/Magnet.jsx';
 import { api } from '../lib/api.js';
 import {
   formatDockType,
@@ -595,14 +597,16 @@ export default function SupervisorDashboard() {
             </button>
           </div>
         ) : activeNav === 'bays' ? (
-          <button
-            type="button"
-            onClick={() => setShowAddBay(true)}
-            className="btn-press min-h-10 inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium shadow-sm"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add Bay
-          </button>
+          <Magnet padding={40} magnetStrength={5}>
+            <button
+              type="button"
+              onClick={() => setShowAddBay(true)}
+              className="btn-press min-h-10 inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Bay
+            </button>
+          </Magnet>
         ) : activeNav === 'appointments' ? (
           <button
             type="button"
@@ -661,7 +665,7 @@ export default function SupervisorDashboard() {
               </div>
               <p className="flex items-baseline gap-1.5">
                 <span className="font-mono text-2xl font-bold text-[#16a34a] tabular-nums">
-                  {openBaysCount}
+                  <CountUp to={openBaysCount} duration={0.8} trigger="load" />
                 </span>
                 <span className="text-xs text-[#6e6e7a]">
                   of {bays.length} operational

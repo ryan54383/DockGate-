@@ -13,6 +13,14 @@
     background-color: #f5f2ec;
     color: #16161d;
     overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, h4, .font-display {

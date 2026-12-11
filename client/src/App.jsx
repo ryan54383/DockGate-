@@ -7,6 +7,7 @@ import SupplierDashboard from './pages/SupplierDashboard.jsx';
 import GuardDashboard from './pages/GuardDashboard.jsx';
 import SupervisorDashboard from './pages/SupervisorDashboard.jsx';
 import DriverPassPage from './pages/DriverPassPage.jsx';
+import ClickSpark from './components/reactbits/ClickSpark/ClickSpark.jsx';
 
 function AppShell() {
   const { user, loading } = useAuth();
@@ -82,7 +83,16 @@ export default function App() {
   return (
     <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ''}>
       <AuthProvider>
-        <AppShell />
+        <ClickSpark
+          sparkColor="#8a3f14"
+          sparkSize={8}
+          sparkRadius={18}
+          sparkCount={7}
+          duration={360}
+          shape="line"
+        >
+          <AppShell />
+        </ClickSpark>
       </AuthProvider>
     </GoogleOAuthProvider>
   );
