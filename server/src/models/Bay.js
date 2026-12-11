@@ -43,6 +43,10 @@ const baySchema = new mongoose.Schema(
       enum: BAY_STATUSES,
       default: 'ACTIVE',
     },
+    operatingHours: {
+      startHour: { type: Number, min: 0, max: 23, default: null },
+      endHour: { type: Number, min: 1, max: 24, default: null },
+    },
   },
   {
     timestamps: true,

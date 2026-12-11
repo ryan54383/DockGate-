@@ -43,7 +43,7 @@ router.get(
     const bays = await Bay.find({
       warehouseId: warehouse._id,
     })
-      .select('_id bayCode name dockType maxWeightKg status')
+      .select('_id bayCode name dockType maxWeightKg status operatingHours')
       .sort({ bayCode: 1 })
       .lean();
 
@@ -69,14 +69,25 @@ router.get(
     const userIdStr = req.user._id.toString();
 
     const baySlots = bays.map((bay) => {
+      const bayStart = bay.operatingHours?.startHour ?? startHour;
+      const bayEnd = bay.operatingHours?.endHour ?? endHour;
+      const isBayOpen = bay.status === 'ACTIVE';
       const slots = [];
       for (let hour = startHour; hour < endHour; hour += 1) {
         const slotStart = makeIstSlotDate(dayRange.istDateStr, hour);
         const slotEnd = new Date(slotStart.getTime() + 60 * 60 * 1000);
         const key = `${bay._id.toString()}_${slotStart.toISOString()}`;
         const booking = bookingMap.get(key);
+        const withinBayHours = hour >= bayStart && hour < bayEnd;
 
-        if (!booking) {
+        if (!isBayOpen || !withinBayHours) {
+          slots.push({
+            slotStart: slotStart.toISOString(),
+            slotEnd: slotEnd.toISOString(),
+            status: 'CLOSED',
+            isOwnBooking: false,
+          });
+        } else if (!booking) {
           slots.push({
             slotStart: slotStart.toISOString(),
             slotEnd: slotEnd.toISOString(),

@@ -772,14 +772,20 @@ export default function SupplierDashboard() {
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {slotGrid.bays.map(({ bay, slots }) => {
-                        const isClosed = bay.status !== 'ACTIVE';
                         const match = slots.find(
                           (s) => s.slotStart === selectedHourIso
                         );
+                        const isClosed =
+                          bay.status !== 'ACTIVE' || match?.status === 'CLOSED';
                         const isOccupied =
                           !isClosed && match?.status !== 'AVAILABLE';
                         const isOpen = !isClosed && !isOccupied;
                         const pinned = selectedBayId === bay._id;
+                        const bayHours =
+                          bay.operatingHours?.startHour !== undefined &&
+                          bay.operatingHours?.startHour !== null
+                            ? `${bay.operatingHours.startHour}:00–${bay.operatingHours.endHour}:00`
+                            : null;
                         return (
                           <button
                             key={bay._id}
@@ -820,6 +826,11 @@ export default function SupplierDashboard() {
                                   : 'Open'}
                               </span>
                             </div>
+                            {bayHours && (
+                              <div className="text-[10px] font-mono opacity-75 mt-1">
+                                {bayHours}
+                              </div>
+                            )}
                           </button>
                         );
                       })}

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import AppShellLayout from '../components/AppShellLayout.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import SupervisorAnalyticsCharts from '../components/SupervisorAnalyticsCharts.jsx';
 import WarehouseMap from '../components/WarehouseMap.jsx';
 import { api } from '../lib/api.js';
 import {
@@ -68,6 +69,8 @@ export default function SupervisorDashboard() {
     name: '',
     dockType: 'STANDARD',
     status: 'ACTIVE',
+    startHour: 6,
+    endHour: 22,
   });
   const [showAddWh, setShowAddWh] = useState(false);
   const [showHours, setShowHours] = useState(false);
@@ -145,6 +148,8 @@ export default function SupervisorDashboard() {
       name: bay.name || '',
       dockType: bay.dockType || 'STANDARD',
       status: bay.status || 'ACTIVE',
+      startHour: bay.operatingHours?.startHour ?? hoursForm.startHour ?? 6,
+      endHour: bay.operatingHours?.endHour ?? hoursForm.endHour ?? 22,
     });
   }
 
@@ -154,7 +159,15 @@ export default function SupervisorDashboard() {
     setError('');
     setNotice('');
     try {
-      const res = await api.updateBay(editBay._id, editBayForm);
+      const res = await api.updateBay(editBay._id, {
+        name: editBayForm.name,
+        dockType: editBayForm.dockType,
+        status: editBayForm.status,
+        operatingHours: {
+          startHour: Number(editBayForm.startHour),
+          endHour: Number(editBayForm.endHour),
+        },
+      });
       if (res.reassignedCount > 0 || res.strandedCount > 0) {
         const parts = [];
         if (res.reassignedCount > 0) {
@@ -953,6 +966,45 @@ export default function SupervisorDashboard() {
                       </div>
                     </div>
 
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#4f4f5c] mb-1">
+                          Bay Open Hour (IST)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={23}
+                          value={editBayForm.startHour}
+                          onChange={(e) =>
+                            setEditBayForm({
+                              ...editBayForm,
+                              startHour: e.target.value,
+                            })
+                          }
+                          className="w-full h-9 rounded-[10px] border border-[#16161d]/12 bg-white px-3 font-mono text-xs text-[#16161d]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#4f4f5c] mb-1">
+                          Bay Close Hour (IST)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={24}
+                          value={editBayForm.endHour}
+                          onChange={(e) =>
+                            setEditBayForm({
+                              ...editBayForm,
+                              endHour: e.target.value,
+                            })
+                          }
+                          className="w-full h-9 rounded-[10px] border border-[#16161d]/12 bg-white px-3 font-mono text-xs text-[#16161d]"
+                        />
+                      </div>
+                    </div>
+
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <span className="text-[11px] text-[#8a3f14]">
                         {editBayForm.status === 'MAINTENANCE'
@@ -1410,83 +1462,17 @@ export default function SupervisorDashboard() {
         </section>
       )}
 
-      {/* VIEW 4: BAY ANALYTICS */}
+      {/* VIEW 6: BAY ANALYTICS */}
       {activeNav === 'analytics' && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Operational Capacity
-              </span>
-              <p className="font-mono text-3xl font-bold text-[#16a34a] mt-1 tabular-nums">
-                {capacityPct}%
-              </p>
-              <p className="text-xs text-[#6e6e7a] mt-1">
-                {openBaysCount} of {bays.length} bays open
-              </p>
-            </div>
-            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Avg. Turnaround Dwell
-              </span>
-              <p className="font-mono text-3xl font-bold text-[#16161d] mt-1 tabular-nums">
-                {avgDwellLabel}
-              </p>
-              <p className="text-xs text-[#6e6e7a] mt-1">
-                Target benchmark: &lt;45.0m
-              </p>
-            </div>
-            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Missed Slot Rate
-              </span>
-              <p className="font-mono text-3xl font-bold text-[#9a3412] mt-1 tabular-nums">
-                {bookings.length
-                  ? `${Math.round(
-                      (bookings.filter((b) => b.status === 'NO_SHOW').length /
-                        bookings.length) *
-                        100
-                    )}%`
-                  : '0%'}
-              </p>
-              <p className="text-xs text-[#6e6e7a] mt-1">
-                Auto-released after 30 min grace
-              </p>
-            </div>
-          </div>
-
-          <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-            <h3 className="font-display text-base font-semibold text-[#16161d]">
-              Capacity &amp; Demand by Truck Type
-            </h3>
-            <div className="space-y-3.5">
-              {dockTypeBreakdown.map((row) => {
-                const pct = row.totalBays
-                  ? Math.round((row.openBays / row.totalBays) * 100)
-                  : 0;
-                return (
-                  <div key={row.type} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#16161d]">
-                        {row.label}
-                      </span>
-                      <span className="font-mono text-[#4f4f5c]">
-                        {row.openBays}/{row.totalBays} bays open ·{' '}
-                        {row.bookingsCount} bookings
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full rounded-full bg-[#e5e1d8] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#16161d]"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
+        <SupervisorAnalyticsCharts
+          bays={bays}
+          bookings={bookings}
+          dockTypeBreakdown={dockTypeBreakdown}
+          capacityPct={capacityPct}
+          openBaysCount={openBaysCount}
+          avgDwellLabel={avgDwellLabel}
+          hoursForm={hoursForm}
+        />
       )}
 
       {/* VIEW 5: GATE LOG */}

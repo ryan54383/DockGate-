@@ -723,6 +723,9 @@ export async function handleMockRequest(path, options = {}) {
     const activeBays = bays.filter((b) => b.warehouseId === targetWh._id);
 
     const baySlots = activeBays.map((bay) => {
+      const bayStart = bay.operatingHours?.startHour ?? targetWh.operatingHours.startHour;
+      const bayEnd = bay.operatingHours?.endHour ?? targetWh.operatingHours.endHour;
+      const isBayOpen = bay.status === 'ACTIVE';
       const slots = [];
       for (let h = targetWh.operatingHours.startHour; h < targetWh.operatingHours.endHour; h += 1) {
         const slotStart = makeIstSlotIso(dateStr, h);
@@ -733,8 +736,11 @@ export async function handleMockRequest(path, options = {}) {
             bk.slotStart === slotStart &&
             ['REQUESTED', 'APPROVED', 'CHECKED_IN'].includes(bk.status)
         );
+        const withinBayHours = h >= bayStart && h < bayEnd;
 
-        if (!match) {
+        if (!isBayOpen || !withinBayHours) {
+          slots.push({ slotStart, slotEnd, status: 'CLOSED', isOwnBooking: false });
+        } else if (!match) {
           slots.push({ slotStart, slotEnd, status: 'AVAILABLE', isOwnBooking: false });
         } else if (user.role === 'supplier') {
           const isOwn = match.supplierId === user.id;
