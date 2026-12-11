@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ClipboardList,
   LogIn,
   LogOut as ExitIcon,
+  MapPin,
   Plus,
+  Printer,
   QrCode,
   RefreshCw,
   Search,
+  Truck,
   X,
 } from 'lucide-react';
 import AppShellLayout from '../components/AppShellLayout.jsx';
@@ -19,6 +23,7 @@ import {
 } from '../lib/format.js';
 
 export default function GuardDashboard() {
+  const [activeNav, setActiveNav] = useState('checkin');
   const [vehicles, setVehicles] = useState([]);
   const [trackingData, setTrackingData] = useState({
     warehouse: null,
@@ -76,8 +81,10 @@ export default function GuardDashboard() {
     });
   }, [vehicles, filter, search]);
 
-  const arrivingCount = vehicles.filter((v) => v.status === 'APPROVED').length;
-  const atDockCount = vehicles.filter((v) => v.status === 'CHECKED_IN').length;
+  const arrivingVehicles = vehicles.filter((v) => v.status === 'APPROVED');
+  const atDockVehicles = vehicles.filter((v) => v.status === 'CHECKED_IN');
+  const arrivingCount = arrivingVehicles.length;
+  const atDockCount = atDockVehicles.length;
 
   async function handleAction(v, action) {
     setBusyId(v._id);
@@ -122,22 +129,55 @@ export default function GuardDashboard() {
 
   return (
     <AppShellLayout
-      navItems={[{ id: 'checkin', label: 'Gate Check-In', icon: QrCode }]}
-      activeNav="checkin"
-      onSelectNav={() => {}}
-      pageTitle="Main Gate Check-In"
-      pageSubtitle="Verify 4-digit Gate Pass or truck plate · Today's approved vehicles only"
+      navItems={[
+        { id: 'checkin', label: 'Gate Check-In', icon: QrCode },
+        {
+          id: 'atdock',
+          label: 'At-Dock Monitor',
+          icon: Truck,
+          badge: atDockCount,
+        },
+        { id: 'walkin', label: 'Walk-In Entry', icon: Plus },
+        { id: 'map', label: 'Yard Map', icon: MapPin },
+        { id: 'shift', label: 'Shift Summary', icon: ClipboardList },
+      ]}
+      activeNav={activeNav}
+      onSelectNav={setActiveNav}
+      pageTitle={
+        activeNav === 'checkin'
+          ? 'Main Gate Check-In'
+          : activeNav === 'atdock'
+          ? 'At-Dock Vehicle Monitor'
+          : activeNav === 'walkin'
+          ? 'Walk-In Truck Entry'
+          : activeNav === 'map'
+          ? 'Live Gate & Yard Map'
+          : 'Gate Shift Summary'
+      }
+      pageSubtitle={
+        activeNav === 'checkin'
+          ? "Verify 4-digit Gate Pass or truck plate · Today's approved vehicles only"
+          : activeNav === 'atdock'
+          ? 'Trucks currently docked inside the yard · 1-tap check-out'
+          : activeNav === 'walkin'
+          ? 'Assign an open bay on the spot for unscheduled arrivals'
+          : activeNav === 'map'
+          ? 'Approaching and docked trucks sharing live GPS'
+          : "Today's gate throughput and shift handover overview"
+      }
       hideSearchBar
       headerActions={
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowWalkIn(true)}
-            className="btn-press min-h-10 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium shadow-sm"
-          >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            Walk-In Truck
-          </button>
+          {activeNav === 'shift' && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="btn-press min-h-10 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium shadow-sm"
+            >
+              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+              Print Shift Report
+            </button>
+          )}
           <button
             type="button"
             onClick={() => loadQueue(false)}
@@ -184,8 +224,9 @@ export default function GuardDashboard() {
         </div>
       )}
 
-      {/* 2-Column Split: Left Stacked PIN + Scheduled Cards | Right Vertical Map */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      {/* VIEW 1: GATE CHECK-IN */}
+      {activeNav === 'checkin' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left Column: Two Stacked Cards */}
         <div className="lg:col-span-7 flex flex-col gap-5">
           {/* Card 1: Gate PIN / Plate Verifier */}
@@ -396,6 +437,248 @@ export default function GuardDashboard() {
           />
         </div>
       </div>
+      )}
+
+      {/* VIEW 2: AT-DOCK MONITOR */}
+      {activeNav === 'atdock' && (
+        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold text-[#16161d]">
+              Currently Inside Yard ({atDockCount})
+            </h2>
+            <span className="text-xs text-[#6e6e7a]">
+              PO numbers &amp; supplier lists are hidden
+            </span>
+          </div>
+          {atDockVehicles.length === 0 ? (
+            <p className="text-sm text-[#6e6e7a] py-10 text-center">
+              No trucks are currently docked at any bay.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {atDockVehicles.map((v) => {
+                const isOverstay =
+                  v.slotEnd && new Date(v.slotEnd).getTime() < Date.now();
+                return (
+                  <div
+                    key={v._id}
+                    className="rounded-[22px] bg-[#f5f2ec]/80 border border-[#16161d]/[0.08] p-5 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xl font-bold text-[#16161d]">
+                            {v.plateNumber}
+                          </span>
+                          {isOverstay && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#9A3412] text-[11px] font-semibold">
+                              Overstay
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#4f4f5c] mt-0.5">
+                          Driver: {v.driverName} · Bay{' '}
+                          <span className="font-mono font-bold text-[#16161d]">
+                            {v.bayCode}
+                          </span>
+                        </p>
+                      </div>
+                      <StatusBadge status={v.status} />
+                    </div>
+                    {v.checkedInAt && (
+                      <p className="text-xs text-[#065F46] bg-[#ECFDF5] px-3 py-1.5 rounded-full">
+                        Entered gate: {formatLocalDateTime(v.checkedInAt)}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busyId === v._id}
+                      onClick={() => handleAction(v, 'check-out')}
+                      className="btn-press w-full min-h-11 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-medium disabled:opacity-50"
+                    >
+                      <ExitIcon className="w-4 h-4" />
+                      {busyId === v._id ? 'Checking out...' : 'Check Out'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 3: WALK-IN ENTRY */}
+      {activeNav === 'walkin' && (
+        <section className="max-w-xl bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-6 space-y-5 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#16161d]">
+              Register Unscheduled Walk-In Truck
+            </h2>
+            <p className="text-xs text-[#6e6e7a] mt-0.5">
+              Automatically finds an open bay for this hour, generates a 4-digit Gate Pass, and checks the truck in.
+            </p>
+          </div>
+          <form onSubmit={handleWalkInSubmit} className="space-y-3.5">
+            <div>
+              <label className="block text-xs font-medium text-[#3b3b44] mb-1">
+                Truck Plate *
+              </label>
+              <input
+                required
+                placeholder="MH-14-AB-1234"
+                value={walkInForm.plateNumber}
+                onChange={(e) =>
+                  setWalkInForm({
+                    ...walkInForm,
+                    plateNumber: e.target.value.toUpperCase(),
+                  })
+                }
+                className="w-full min-h-11 rounded-[14px] border border-[#16161d]/12 bg-white px-4 py-2 font-mono text-sm uppercase"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#3b3b44] mb-1">
+                Driver Name *
+              </label>
+              <input
+                required
+                placeholder="Suresh Patil"
+                value={walkInForm.driverName}
+                onChange={(e) =>
+                  setWalkInForm({ ...walkInForm, driverName: e.target.value })
+                }
+                className="w-full min-h-11 rounded-[14px] border border-[#16161d]/12 bg-white px-4 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#3b3b44] mb-1">
+                Truck Type
+              </label>
+              <select
+                value={walkInForm.dockType}
+                onChange={(e) =>
+                  setWalkInForm({ ...walkInForm, dockType: e.target.value })
+                }
+                className="w-full min-h-11 rounded-[14px] border border-[#16161d]/12 bg-white px-4 py-2 text-sm"
+              >
+                <option value="STANDARD">Standard Truck</option>
+                <option value="REFRIGERATED">Cold / Reefer</option>
+                <option value="FLATBED">Flatbed / Trailer</option>
+                <option value="HAZMAT">Hazmat Tanker</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              disabled={walkInSubmitting}
+              className="btn-press w-full min-h-11 py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-sm font-medium shadow-sm disabled:opacity-50"
+            >
+              {walkInSubmitting
+                ? 'Assigning Open Bay...'
+                : 'Assign Open Bay & Let In'}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* VIEW 4: YARD MAP */}
+      {activeNav === 'map' && (
+        <WarehouseMap
+          warehouse={trackingData.warehouse}
+          trucks={trackingData.trucks}
+          title="Live Gate Approach & Docked Vehicles"
+          heightClass="h-[420px] sm:h-[520px]"
+        />
+      )}
+
+      {/* VIEW 5: SHIFT SUMMARY */}
+      {activeNav === 'shift' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Total Scheduled Today
+              </span>
+              <p className="font-mono text-3xl font-bold text-[#16161d] mt-1 tabular-nums">
+                {vehicles.length}
+              </p>
+            </div>
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Awaiting Arrival
+              </span>
+              <p className="font-mono text-3xl font-bold text-[#8a3f14] mt-1 tabular-nums">
+                {arrivingCount}
+              </p>
+            </div>
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Currently at Dock
+              </span>
+              <p className="font-mono text-3xl font-bold text-[#16a34a] mt-1 tabular-nums">
+                {atDockCount}
+              </p>
+            </div>
+          </div>
+
+          <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            <div className="px-5 py-4 border-b border-[#16161d]/[0.07]">
+              <h3 className="font-display text-base font-semibold text-[#16161d]">
+                Active Gate Roster (Handover Sheet)
+              </h3>
+            </div>
+            {vehicles.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[#6e6e7a]">
+                No vehicles scheduled for today&apos;s shift.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="bg-[#f5f2ec]/70 border-b border-[#16161d]/[0.08]">
+                      <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                        Plate
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                        Driver
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                        Bay
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                        Gate Pass
+                      </th>
+                      <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider">
+                        Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#16161d]/[0.07]">
+                    {vehicles.map((v) => (
+                      <tr key={v._id} className="even:bg-[#f5f2ec]/25">
+                        <td className="px-4 py-3 font-mono text-xs font-bold text-[#16161d] border-r border-[#16161d]/[0.06]">
+                          {v.plateNumber}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[#2a2a33] border-r border-[#16161d]/[0.06]">
+                          {v.driverName}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-[#2a2a33] border-r border-[#16161d]/[0.06]">
+                          {v.bayCode}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs font-bold text-[#8a3f14] border-r border-[#16161d]/[0.06]">
+                          {v.gatePassCode || '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={v.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
       {/* Walk-In Unscheduled Truck Modal */}
       {showWalkIn && (
         <div

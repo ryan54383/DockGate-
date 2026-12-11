@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
+  BarChart3,
   Building2,
+  CalendarDays,
   Check,
   Clock,
   Download,
@@ -9,6 +11,7 @@ import {
   Link2,
   Plus,
   RefreshCw,
+  Users,
   X,
 } from 'lucide-react';
 import AppShellLayout from '../components/AppShellLayout.jsx';
@@ -363,6 +366,50 @@ export default function SupervisorDashboard() {
     );
   });
 
+  const carriersList = Array.from(
+    bookings
+      .reduce((map, b) => {
+        const key =
+          b.supplierId?._id ||
+          b.supplierId?.email ||
+          b.supplierId?.companyName ||
+          'unknown';
+        const cur = map.get(key) || {
+          id: key,
+          companyName:
+            b.supplierId?.companyName || b.supplierId?.name || 'Registered Carrier',
+          contactName: b.supplierId?.name || '—',
+          email: b.supplierId?.email || '—',
+          totalBookings: 0,
+          activeCount: 0,
+          completedCount: 0,
+          plates: new Set(),
+        };
+        cur.totalBookings += 1;
+        if (['APPROVED', 'CHECKED_IN'].includes(b.status)) cur.activeCount += 1;
+        if (b.status === 'COMPLETED') cur.completedCount += 1;
+        if (b.plateNumber) cur.plates.add(b.plateNumber);
+        map.set(key, cur);
+        return map;
+      }, new Map())
+      .values()
+  );
+
+  const dockTypeBreakdown = ['STANDARD', 'REFRIGERATED', 'FLATBED', 'HAZMAT'].map(
+    (type) => {
+      const typeBays = bays.filter((b) => b.dockType === type);
+      const openTypeBays = typeBays.filter((b) => b.status === 'ACTIVE').length;
+      const typeBookings = bookings.filter((b) => b.bayId?.dockType === type).length;
+      return {
+        type,
+        label: formatDockType(type),
+        totalBays: typeBays.length,
+        openBays: openTypeBays,
+        bookingsCount: typeBookings,
+      };
+    }
+  );
+
   const openBaysCount = bays.filter((b) => b.status === 'ACTIVE').length;
   const closedBaysCount = bays.length - openBaysCount;
   const capacityPct = bays.length
@@ -434,6 +481,14 @@ export default function SupervisorDashboard() {
     <AppShellLayout
       navItems={[
         { id: 'docks', label: 'Schedule Board', icon: LayoutDashboard },
+        {
+          id: 'appointments',
+          label: 'Appointments',
+          icon: CalendarDays,
+          badge: summary.pendingCount,
+        },
+        { id: 'carriers', label: 'Carriers & Fleets', icon: Users },
+        { id: 'analytics', label: 'Bay Analytics', icon: BarChart3 },
         { id: 'history', label: 'Gate Log', icon: History },
       ]}
       activeNav={activeNav}
@@ -442,28 +497,42 @@ export default function SupervisorDashboard() {
       pageTitle={
         activeNav === 'docks'
           ? activeWarehouse?.name || 'Warehouse Schedule Board'
+          : activeNav === 'appointments'
+          ? 'Scheduled Appointments'
+          : activeNav === 'carriers'
+          ? 'Carriers & Fleets'
+          : activeNav === 'analytics'
+          ? 'Bay & Shift Analytics'
           : 'Permanent Gate Activity Log'
       }
       pageSubtitle={
         activeNav === 'docks'
-          ? `${activeWarehouse?.address || 'Northgate Hub'} · ${hoursForm.startHour}:00–${hoursForm.endHour}:00 IST`
+          ? `${activeWarehouse?.address || 'Keystone Cargo Hub'} · ${hoursForm.startHour}:00–${hoursForm.endHour}:00 IST`
+          : activeNav === 'appointments'
+          ? 'Manage upcoming arrivals, approve pending slots, and export daily schedules'
+          : activeNav === 'carriers'
+          ? 'Verified transporters and active trucks operating at this warehouse'
+          : activeNav === 'analytics'
+          ? 'Capacity utilization by dock type, dwell time performance, and no-show metrics'
           : 'Append-only audit trail of all bookings, check-ins, and bay updates'
       }
-      searchValue={activeNav === 'docks' ? search : eventsSearch}
+      searchValue={activeNav === 'history' ? eventsSearch : search}
       onSearchChange={
-        activeNav === 'docks'
+        activeNav === 'history'
+          ? (v) => setEventsSearch(v)
+          : activeNav === 'appointments' || activeNav === 'docks'
           ? (v) => {
               setSearch(v);
               setBookingsPage(1);
             }
-          : (v) => setEventsSearch(v)
+          : null
       }
       searchPlaceholder={
-        activeNav === 'docks'
-          ? 'Search plate, Gate Pass, or supplier...'
-          : 'Search activity, truck, bay, or note...'
+        activeNav === 'history'
+          ? 'Search activity, truck, bay, or note...'
+          : 'Search plate, Gate Pass, or supplier...'
       }
-      hideSearchBar={false}
+      hideSearchBar={activeNav === 'carriers' || activeNav === 'analytics'}
       headerActions={
         activeNav === 'docks' ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -496,7 +565,16 @@ export default function SupervisorDashboard() {
               Add Bay
             </button>
           </div>
-        ) : (
+        ) : activeNav === 'appointments' ? (
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="btn-press min-h-10 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/85 ring-1 ring-white/95 hover:bg-white text-xs font-semibold text-[#16161d] shadow-2xs"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
+        ) : activeNav === 'history' ? (
           <button
             type="button"
             onClick={handleExportEventsCsv}
@@ -505,7 +583,7 @@ export default function SupervisorDashboard() {
             <Download className="w-3.5 h-3.5" />
             Export CSV
           </button>
-        )
+        ) : null
       }
     >
       {notice && (
@@ -894,7 +972,315 @@ export default function SupervisorDashboard() {
         </>
       )}
 
-      {/* VIEW 2: GATE LOG */}
+      {/* VIEW 2: APPOINTMENTS */}
+      {activeNav === 'appointments' && (
+        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex flex-wrap rounded-[14px] sm:rounded-full border border-[#16161d]/[0.08] bg-[#f5f2ec] p-1 gap-0.5">
+              {[
+                { id: 'ALL', label: 'All' },
+                { id: 'REQUESTED', label: `Pending (${summary.pendingCount})` },
+                { id: 'CHECKED_IN', label: `At Dock (${summary.atDockCount})` },
+                { id: 'TODAY', label: 'Today' },
+              ].map((tab) => {
+                const isActive =
+                  (tab.id === 'ALL' && !statusFilter && !todayOnly) ||
+                  (tab.id === 'TODAY' && todayOnly && !statusFilter) ||
+                  statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      if (tab.id === 'ALL') {
+                        setStatusFilter('');
+                        setTodayOnly(false);
+                      } else if (tab.id === 'TODAY') {
+                        setStatusFilter('');
+                        setTodayOnly(true);
+                      } else {
+                        setStatusFilter(tab.id);
+                        setTodayOnly(false);
+                      }
+                      setBookingsPage(1);
+                    }}
+                    className={`btn-press px-3 py-1 rounded-full text-xs font-semibold ${
+                      isActive
+                        ? 'bg-white text-[#16161d] shadow-xs'
+                        : 'text-[#4f4f5c] hover:text-[#16161d]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            {summary.pendingCount > 0 && (
+              <button
+                type="button"
+                disabled={batchApproving}
+                onClick={handleBatchApprove}
+                className="btn-press px-4 py-1.5 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {batchApproving
+                  ? 'Approving...'
+                  : `Approve All (${summary.pendingCount})`}
+              </button>
+            )}
+          </div>
+
+          {bookings.length === 0 ? (
+            <div className="p-10 text-center text-sm text-[#6e6e7a]">
+              No appointments match this filter.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="bg-[#f5f2ec]/70 border-b border-[#16161d]/[0.08]">
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      Gate Pass
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      Driver &amp; Carrier
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      Truck &amp; Bay
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      Window
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      Status
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#16161d]/[0.07]">
+                  {bookings.map((b) => (
+                    <tr
+                      key={b._id}
+                      className="even:bg-[#f5f2ec]/25 hover:bg-[#f5f2ec]/55 transition-colors"
+                    >
+                      <td className="px-4 py-3 whitespace-nowrap border-r border-[#16161d]/[0.06]">
+                        {b.gatePassCode ? (
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#fdf4ec] border border-[#f0d2bd] text-[#8a3f14] font-mono text-xs font-bold tabular-nums">
+                            {b.gatePassCode}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-4 py-3 border-r border-[#16161d]/[0.06]">
+                        <div className="text-xs font-semibold text-[#16161d]">
+                          {b.driverName}
+                        </div>
+                        <div className="text-[11px] text-[#6e6e7a]">
+                          {b.supplierId?.companyName || b.supplierId?.name || '—'}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs font-bold text-[#16161d] whitespace-nowrap border-r border-[#16161d]/[0.06]">
+                        {b.plateNumber} · {b.bayId?.bayCode || '—'}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[#4f4f5c] tabular-nums whitespace-nowrap border-r border-[#16161d]/[0.06]">
+                        <div>{formatLocalDate(b.slotStart)}</div>
+                        <div className="text-[11px] text-[#6e6e7a]">
+                          {formatLocalHourWindow(b.slotStart, b.slotEnd)}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap border-r border-[#16161d]/[0.06]">
+                        <StatusBadge status={b.status} />
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                        {b.status === 'REQUESTED' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyBookingId === b._id}
+                              onClick={() => handleBookingAction(b, 'approve')}
+                              className="btn-press px-2.5 py-1 rounded-full bg-[#16161d] text-white text-xs font-semibold disabled:opacity-50"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyBookingId === b._id}
+                              onClick={() => handleBookingAction(b, 'reject')}
+                              className="btn-press px-2.5 py-1 rounded-full border border-[#FECACA] bg-[#FEF2F2] text-xs font-semibold text-[#991B1B] disabled:opacity-50"
+                            >
+                              Decline
+                            </button>
+                          </>
+                        )}
+                        {b.status === 'APPROVED' && (
+                          <button
+                            type="button"
+                            disabled={busyBookingId === b._id}
+                            onClick={() => handleBookingAction(b, 'no-show')}
+                            className="btn-press px-2.5 py-1 rounded-full border border-[#16161d]/10 bg-white text-xs font-semibold text-[#4f4f5c] hover:text-[#991B1B] disabled:opacity-50"
+                          >
+                            No-Show
+                          </button>
+                        )}
+                        {b.status !== 'REQUESTED' && b.status !== 'APPROVED' && (
+                          <span className="text-xs text-[#8b8b97]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 3: CARRIERS & FLEETS */}
+      {activeNav === 'carriers' && (
+        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div className="px-5 py-4 border-b border-[#16161d]/[0.07] flex items-center justify-between">
+            <div>
+              <h3 className="font-display text-base font-semibold text-[#16161d]">
+                Active Carriers ({carriersList.length})
+              </h3>
+              <p className="text-xs text-[#6e6e7a]">
+                Transporters with scheduled or completed deliveries at this hub
+              </p>
+            </div>
+          </div>
+          {carriersList.length === 0 ? (
+            <div className="p-10 text-center text-sm text-[#6e6e7a]">
+              No carriers recorded yet.
+            </div>
+          ) : (
+            <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {carriersList.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-[22px] bg-[#f5f2ec]/75 border border-[#16161d]/[0.08] p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-display text-sm font-bold text-[#16161d] truncate">
+                        {c.companyName}
+                      </h4>
+                      <p className="text-xs text-[#4f4f5c] truncate">
+                        {c.contactName} · {c.email}
+                      </p>
+                    </div>
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] text-[10px] font-semibold">
+                      Verified
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#16161d]/[0.07] text-center">
+                    <div>
+                      <div className="font-mono text-base font-bold text-[#16161d]">
+                        {c.totalBookings}
+                      </div>
+                      <div className="text-[10px] text-[#6e6e7a]">Total</div>
+                    </div>
+                    <div>
+                      <div className="font-mono text-base font-bold text-[#8a3f14]">
+                        {c.activeCount}
+                      </div>
+                      <div className="text-[10px] text-[#6e6e7a]">Active</div>
+                    </div>
+                    <div>
+                      <div className="font-mono text-base font-bold text-[#16a34a]">
+                        {c.plates.size}
+                      </div>
+                      <div className="text-[10px] text-[#6e6e7a]">Trucks</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 4: BAY ANALYTICS */}
+      {activeNav === 'analytics' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Operational Capacity
+              </span>
+              <p className="font-mono text-3xl font-bold text-[#16a34a] mt-1 tabular-nums">
+                {capacityPct}%
+              </p>
+              <p className="text-xs text-[#6e6e7a] mt-1">
+                {openBaysCount} of {bays.length} bays open
+              </p>
+            </div>
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Avg. Turnaround Dwell
+              </span>
+              <p className="font-mono text-3xl font-bold text-[#16161d] mt-1 tabular-nums">
+                {avgDwellLabel}
+              </p>
+              <p className="text-xs text-[#6e6e7a] mt-1">
+                Target benchmark: &lt;45.0m
+              </p>
+            </div>
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Missed Slot Rate
+              </span>
+              <p className="font-mono text-3xl font-bold text-[#9a3412] mt-1 tabular-nums">
+                {bookings.length
+                  ? `${Math.round(
+                      (bookings.filter((b) => b.status === 'NO_SHOW').length /
+                        bookings.length) *
+                        100
+                    )}%`
+                  : '0%'}
+              </p>
+              <p className="text-xs text-[#6e6e7a] mt-1">
+                Auto-released after 30 min grace
+              </p>
+            </div>
+          </div>
+
+          <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            <h3 className="font-display text-base font-semibold text-[#16161d]">
+              Capacity &amp; Demand by Truck Type
+            </h3>
+            <div className="space-y-3.5">
+              {dockTypeBreakdown.map((row) => {
+                const pct = row.totalBays
+                  ? Math.round((row.openBays / row.totalBays) * 100)
+                  : 0;
+                return (
+                  <div key={row.type} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[#16161d]">
+                        {row.label}
+                      </span>
+                      <span className="font-mono text-[#4f4f5c]">
+                        {row.openBays}/{row.totalBays} bays open ·{' '}
+                        {row.bookingsCount} bookings
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-[#e5e1d8] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#16161d]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* VIEW 5: GATE LOG */}
       {activeNav === 'history' && (
         <div className="space-y-5">
           {/* 4-Card Audit KPI Strip */}

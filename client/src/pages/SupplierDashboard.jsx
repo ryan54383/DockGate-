@@ -6,7 +6,10 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
+  History,
+  MapPin,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -451,9 +454,37 @@ export default function SupplierDashboard() {
     }
   }
 
-  const activeDeliveriesCount = bookings.filter(
-    (b) => b.status === 'APPROVED' || b.status === 'CHECKED_IN'
-  ).length;
+  const activeDeliveries = bookings.filter((b) =>
+    ['APPROVED', 'CHECKED_IN'].includes(b.status)
+  );
+  const pastDeliveries = bookings.filter((b) =>
+    ['COMPLETED', 'CANCELLED', 'REJECTED', 'NO_SHOW'].includes(b.status)
+  );
+
+  function handleExportHistoryCsv() {
+    const header = ['Date', 'Window', 'Plate', 'Driver', 'Bay', 'PO #', 'Status'];
+    const rows = pastDeliveries.map((b) => [
+      formatLocalDate(b.slotStart),
+      formatLocalHourWindow(b.slotStart, b.slotEnd),
+      b.plateNumber,
+      b.driverName,
+      b.bayId?.bayCode || '',
+      b.poNumber || '',
+      b.status,
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dockgate-deliveries-${todayUtcDateStr()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const activeDeliveriesCount = activeDeliveries.length;
 
   const navItems = [
     { id: 'book', label: 'Book Appointment', icon: Calendar },
@@ -463,7 +494,9 @@ export default function SupplierDashboard() {
       icon: Truck,
       badge: activeDeliveriesCount,
     },
+    { id: 'tracking', label: 'Live Tracking', icon: MapPin },
     { id: 'fleet', label: 'Saved Fleet', icon: Users },
+    { id: 'history', label: 'Delivery History', icon: History },
   ];
 
   const currentWarehouse =
@@ -501,6 +534,10 @@ export default function SupplierDashboard() {
           ? 'Schedule a Dock Appointment'
           : activeNav === 'deliveries'
           ? 'My Appointments'
+          : activeNav === 'tracking'
+          ? 'Live Fleet Tracking'
+          : activeNav === 'history'
+          ? 'Delivery History'
           : 'Saved Fleet'
       }
       pageSubtitle={
@@ -1261,7 +1298,159 @@ export default function SupplierDashboard() {
         </section>
       )}
 
-      {/* VIEW 3: SAVED FLEET */}
+      {/* VIEW 3: LIVE TRACKING */}
+      {activeNav === 'tracking' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-7 min-w-0">
+            <WarehouseMap
+              warehouse={currentWarehouse}
+              trucks={trackingData.trucks}
+              title={currentWarehouse?.name || 'Live Inbound Approach'}
+              heightClass="h-[360px] sm:h-[440px]"
+              compact
+            />
+          </div>
+          <section className="lg:col-span-5 min-w-0 bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            <div>
+              <h3 className="font-display text-base font-semibold text-[#16161d]">
+                Active Passes ({activeDeliveries.length})
+              </h3>
+              <p className="text-xs text-[#6e6e7a] mt-0.5">
+                Share live Driver Pass links so your drivers can enable GPS approach
+              </p>
+            </div>
+            {activeDeliveries.length === 0 ? (
+              <p className="text-xs text-[#6e6e7a] py-6 text-center">
+                No active trucks en route or at dock right now.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {activeDeliveries.map((b) => (
+                  <div
+                    key={b._id}
+                    className="rounded-[20px] bg-[#f5f2ec]/80 border border-[#16161d]/[0.07] p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold text-[#16161d]">
+                        {b.plateNumber} · {b.bayId?.bayCode || '—'}
+                      </span>
+                      <StatusBadge status={b.status} />
+                    </div>
+                    <p className="text-xs text-[#4f4f5c]">
+                      {b.driverName} · PIN{' '}
+                      <span className="font-mono font-bold text-[#8a3f14]">
+                        {b.gatePassCode || '—'}
+                      </span>
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <a
+                        href={getWhatsAppUrl(b)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-press inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#DCFCE7] text-[#15803d] text-xs font-semibold"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        WhatsApp Driver
+                      </a>
+                      {b.driverToken && (
+                        <a
+                          href={`/pass/${b.driverToken}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn-press inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#16161d]/10 text-[#16161d] text-xs font-semibold"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          Open Pass
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* VIEW 5: DELIVERY HISTORY */}
+      {activeNav === 'history' && (
+        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-semibold text-[#16161d]">
+                Past Deliveries &amp; Challans ({pastDeliveries.length})
+              </h3>
+              <p className="text-xs text-[#6e6e7a] mt-0.5">
+                Completed, missed, and cancelled dock appointments
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportHistoryCsv}
+              className="btn-press min-h-9 px-3.5 py-1.5 rounded-full border border-[#16161d]/10 bg-white hover:bg-[#f5f2ec] text-xs font-semibold text-[#16161d] inline-flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
+          </div>
+          {pastDeliveries.length === 0 ? (
+            <div className="p-10 text-center text-sm text-[#6e6e7a]">
+              No completed or past deliveries yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="bg-[#f5f2ec]/70 border-b border-[#16161d]/[0.08]">
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      Date &amp; Window
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      Truck &amp; Bay
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      Driver
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider border-r border-[#16161d]/[0.06]">
+                      PO / Challan #
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold text-[#5c5c66] uppercase tracking-wider">
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#16161d]/[0.07]">
+                  {pastDeliveries.map((b) => (
+                    <tr
+                      key={b._id}
+                      className="even:bg-[#f5f2ec]/25 hover:bg-[#f5f2ec]/55"
+                    >
+                      <td className="px-4 py-3 text-xs text-[#2a2a33] tabular-nums whitespace-nowrap border-r border-[#16161d]/[0.06]">
+                        {formatLocalDate(b.slotStart)} ·{' '}
+                        {formatLocalHourWindow(b.slotStart, b.slotEnd)}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs font-bold text-[#16161d] whitespace-nowrap border-r border-[#16161d]/[0.06]">
+                        {b.plateNumber} · {b.bayId?.bayCode || '—'}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[#2a2a33] border-r border-[#16161d]/[0.06]">
+                        {b.driverName}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-[#4f4f5c] border-r border-[#16161d]/[0.06]">
+                        {b.poNumber || '—'}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <StatusBadge status={b.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 4: SAVED FLEET */}
       {activeNav === 'fleet' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
           <section className="lg:col-span-8 min-w-0 bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
