@@ -319,25 +319,38 @@ export default function SupervisorDashboard() {
   }
 
   const openBaysCount = bays.filter((b) => b.status === 'ACTIVE').length;
+  const closedBaysCount = bays.length - openBaysCount;
+  const capacityPct = bays.length
+    ? Math.round((openBaysCount / bays.length) * 100)
+    : 0;
+  const occupiedBayMap = new Map(
+    bookings
+      .filter((b) => b.status === 'CHECKED_IN' && b.bayId?._id)
+      .map((b) => [b.bayId._id, b])
+  );
+  const completedCount = bookings.filter((b) => b.status === 'COMPLETED').length;
+  const activeCount = bookings.filter((b) =>
+    ['APPROVED', 'CHECKED_IN'].includes(b.status)
+  ).length;
   const completedWithTimes = bookings.filter(
     (b) => b.checkedInAt && b.completedAt
   );
-  const avgDwellLabel =
+  const avgDwellNum =
     completedWithTimes.length > 0
-      ? `${(
-          completedWithTimes.reduce(
-            (acc, b) =>
-              acc +
-              Math.max(
-                1,
-                (new Date(b.completedAt).getTime() -
-                  new Date(b.checkedInAt).getTime()) /
-                  60000
-              ),
-            0
-          ) / completedWithTimes.length
-        ).toFixed(1)}m`
-      : '38.5m';
+      ? completedWithTimes.reduce(
+          (acc, b) =>
+            acc +
+            Math.max(
+              1,
+              (new Date(b.completedAt).getTime() -
+                new Date(b.checkedInAt).getTime()) /
+                60000
+            ),
+          0
+        ) / completedWithTimes.length
+      : 38.5;
+  const avgDwellLabel = `${avgDwellNum.toFixed(1)}m`;
+  const dwellDelta = (45 - avgDwellNum).toFixed(1);
   const activeWarehouse =
     warehouses.find((w) => w._id === selectedWhId) ||
     trackingData.warehouse ||
@@ -463,39 +476,119 @@ export default function SupervisorDashboard() {
 
       {activeNav === 'docks' && (
         <>
-          {/* KPI Strip */}
+          {/* Rich 4-Card KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Bays Operational
-              </span>
-              <p className="font-mono text-xl sm:text-2xl font-bold text-[#16a34a] mt-1 tabular-nums">
-                {openBaysCount} / {bays.length}
+            {/* KPI 1: Bays Operational */}
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)] flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                  Bays Operational
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
+                </span>
+              </div>
+              <p className="flex items-baseline gap-1.5">
+                <span className="font-mono text-2xl font-bold text-[#16a34a] tabular-nums">
+                  {openBaysCount}
+                </span>
+                <span className="text-xs text-[#6e6e7a]">
+                  of {bays.length} operational
+                </span>
               </p>
+              <div className="flex gap-1">
+                {(bays.length > 0 ? bays : Array.from({ length: 8 })).map(
+                  (bay, idx) => (
+                    <span
+                      key={bay?._id || idx}
+                      className={`h-1.5 flex-1 rounded-full ${
+                        bay?.status === 'ACTIVE'
+                          ? 'bg-[#16a34a]'
+                          : 'bg-[#e5e1d8]'
+                      }`}
+                    />
+                  )
+                )}
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-[#6e6e7a]">
+                <span>
+                  {closedBaysCount > 0
+                    ? `${closedBaysCount} closed`
+                    : 'All bays open'}
+                </span>
+                <span className="font-mono font-semibold text-[#16161d]">
+                  {capacityPct}% capacity
+                </span>
+              </div>
             </div>
-            <div className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+
+            {/* KPI 2: Trucks at Dock */}
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)] flex flex-col justify-between gap-2.5">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
                 Trucks at Dock
+                <span className="w-1.5 h-1.5 rounded-full bg-[#e8862a]" />
               </span>
-              <p className="font-mono text-xl sm:text-2xl font-bold text-[#8a3f14] mt-1 tabular-nums">
+              <p className="font-mono text-2xl font-bold text-[#8a3f14] tabular-nums">
                 {summary.atDockCount}
               </p>
+              <div className="rounded-full bg-[#f5f2ec] px-3 py-1.5 flex items-center justify-between text-[11px] text-[#4f4f5c]">
+                <span className="truncate">
+                  {summary.atDockCount > 0
+                    ? `${summary.atDockCount} active at bay`
+                    : 'No trucks docked'}
+                </span>
+                <span className="w-2 h-2 rounded-full bg-[#16a34a] shrink-0" />
+              </div>
             </div>
-            <div className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+
+            {/* KPI 3: Total Scheduled */}
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)] flex flex-col justify-between gap-2.5">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
                 Total Scheduled
               </span>
-              <p className="font-mono text-xl sm:text-2xl font-bold text-[#16161d] mt-1 tabular-nums">
-                {bookingsPagination.total || bookings.length}
-              </p>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-2xl font-bold text-[#16161d] tabular-nums">
+                  {bookingsPagination.total || bookings.length}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[#f5f2ec] text-[10px] font-semibold text-[#4f4f5c]">
+                  {summary.pendingCount} pending
+                </span>
+              </div>
+              <div className="flex gap-1">
+                <span className="h-1.5 flex-1 rounded-full bg-[#16a34a]" />
+                <span className="h-1.5 flex-1 rounded-full bg-[#e8862a]" />
+                <span className="h-1.5 flex-1 rounded-full bg-[#e5e1d8]" />
+              </div>
+              <div className="text-[11px] text-[#6e6e7a] truncate">
+                {completedCount} completed · {activeCount} active ·{' '}
+                {summary.pendingCount} pending
+              </div>
             </div>
-            <div className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+
+            {/* KPI 4: Avg. Dwell Time */}
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)] flex flex-col justify-between gap-2.5">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
                 Avg. Dwell Time
               </span>
-              <p className="font-mono text-xl sm:text-2xl font-bold text-[#16161d] mt-1 tabular-nums">
-                {avgDwellLabel}
-              </p>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-2xl font-bold text-[#16161d] tabular-nums">
+                  {avgDwellLabel}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[10px] font-semibold text-[#065F46]">
+                  Target: &lt;45m
+                </span>
+              </div>
+              <div className="relative h-1.5 w-full rounded-full bg-[#e5e1d8] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#16a34a]"
+                  style={{
+                    width: `${Math.min(100, Math.round((avgDwellNum / 60) * 100))}%`,
+                  }}
+                />
+              </div>
+              <div className="text-[11px] text-[#6e6e7a]">
+                {Number(dwellDelta) >= 0
+                  ? `${dwellDelta}m under target`
+                  : `${Math.abs(Number(dwellDelta)).toFixed(1)}m over target`}
+              </div>
             </div>
           </div>
 
@@ -537,70 +630,83 @@ export default function SupervisorDashboard() {
             </div>
           )}
 
-          {/* 8-Bay Status Board */}
-          <section className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="font-display text-base font-bold text-[#0F172A]">
-                  Loading Bays
-                </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  Click any bay to edit its status (Open / Closed) or truck type.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Refresh board"
-                onClick={loadAll}
-                className="btn-press shrink-0 p-2 rounded-[8px] border border-[#DCE3EC] hover:bg-[#F4F7FA] text-[#475569]"
-              >
-                <RefreshCw className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              {bays.map((bay) => {
-                const isOpen = bay.status === 'ACTIVE';
-                return (
+          {/* Main 2-Column Split: Left (Loading Bays + Appointments) | Right (Tall Live Yard Map) */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-8 min-w-0 space-y-5">
+              {/* 8-Bay Status Board */}
+              <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-display text-base font-bold text-[#16161d]">
+                      Loading Bays
+                    </h3>
+                    <p className="text-xs text-[#64748B] mt-0.5">
+                      Click any bay to edit its status (Open / Closed) or truck type.
+                    </p>
+                  </div>
                   <button
-                    key={bay._id}
                     type="button"
-                    onClick={() => openEditBayModal(bay)}
-                    className={`card-interactive btn-press rounded-[18px] border p-3.5 text-left min-w-0 ${
-                      isOpen
-                        ? 'bg-[#f5f2ec]/80 border-[#16161d]/[0.08] hover:bg-white hover:border-[#8a3f14]/40'
-                        : 'bg-[#fff7ed] border-[#fed7aa] hover:border-[#e8862a]'
-                    }`}
+                    aria-label="Refresh board"
+                    onClick={() => loadAll(selectedWhId)}
+                    className="btn-press shrink-0 p-2 rounded-full border border-[#16161d]/10 bg-white/80 hover:bg-white text-[#475569]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-sm text-[#16161d] tabular-nums">
-                        {bay.bayCode}
-                      </span>
-                      {!isOpen && (
-                        <span className="text-[11px] font-semibold text-[#9a3412]">
-                          Closed
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-[#64748B] mt-1 truncate">
-                      {formatDockType(bay.dockType)}
-                    </div>
+                    <RefreshCw className="w-4 h-4" />
                   </button>
-                );
-              })}
-            </div>
-          </section>
+                </div>
 
-          {/* Real Interactive Leaflet Yard Map */}
-          <WarehouseMap
-            warehouse={activeWarehouse}
-            trucks={trackingData.trucks}
-            title="Live Yard & Inbound Approach"
-            heightClass="h-60 sm:h-72"
-          />
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  {bays.map((bay) => {
+                    const isOpen = bay.status === 'ACTIVE';
+                    const docked = occupiedBayMap.get(bay._id);
+                    return (
+                      <button
+                        key={bay._id}
+                        type="button"
+                        onClick={() => openEditBayModal(bay)}
+                        className={`card-interactive btn-press rounded-[18px] border p-3.5 text-left min-w-0 flex flex-col justify-between gap-2.5 ${
+                          !isOpen
+                            ? 'bg-[#fff7ed] border-[#fed7aa] hover:border-[#e8862a]'
+                            : docked
+                            ? 'bg-white border-[#16161d]/20 shadow-xs'
+                            : 'bg-[#f5f2ec]/75 border-[#16161d]/[0.08] hover:bg-white hover:border-[#8a3f14]/40'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-mono font-bold text-sm text-[#16161d] tabular-nums">
+                            {bay.bayCode}
+                          </div>
+                          <div className="text-xs text-[#64748B] mt-0.5 truncate">
+                            {formatDockType(bay.dockType)}
+                          </div>
+                          {docked && (
+                            <div className="font-mono text-[11px] font-semibold text-[#16161d] mt-1 truncate">
+                              {docked.plateNumber}
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          {!isOpen ? (
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#c2410c] text-white text-[10px] font-semibold">
+                              Closed
+                            </span>
+                          ) : docked ? (
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#16161d] text-white text-[10px] font-semibold">
+                              Occupied · At Dock
+                            </span>
+                          ) : (
+                            <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#16a34a] text-white text-[10px] font-semibold">
+                              Open
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
 
-          {/* Scheduled & Active Appointments Table */}
-          <section className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+              {/* Scheduled & Active Appointments Table */}
+              <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
             <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-bold text-[#0F172A]">
@@ -913,7 +1019,20 @@ export default function SupervisorDashboard() {
                 )}
               </>
             )}
-          </section>
+              </section>
+            </div>
+
+            {/* Right 4 Cols: Tall Live Yard & Inbound Approach Map */}
+            <div className="xl:col-span-4 min-w-0">
+              <WarehouseMap
+                warehouse={activeWarehouse}
+                trucks={trackingData.trucks}
+                title="Live Yard & Inbound Approach"
+                heightClass="h-[380px] sm:h-[440px] xl:h-[580px]"
+                compact
+              />
+            </div>
+          </div>
         </>
       )}
 
