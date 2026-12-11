@@ -72,6 +72,8 @@ export default function LoginPage({
   const [gstin, setGstin] = useState('');
   const [primaryPlate, setPrimaryPlate] = useState('');
   const [fleetRcNumber, setFleetRcNumber] = useState('');
+  const [staffId, setStaffId] = useState('');
+  const [warehouseCode, setWarehouseCode] = useState('WH-KEYSTONE-01');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -87,6 +89,8 @@ export default function LoginPage({
           gstin,
           primaryPlate,
           fleetRcNumber,
+          staffId,
+          warehouseCode,
         });
       } else if (mode === 'login') {
         await login(email, password);
@@ -383,17 +387,41 @@ export default function LoginPage({
                 </div>
               )}
 
-              {/* Guard / Supervisor Confirmation Card on Google Onboarding */}
+              {/* Guard / Supervisor ID Proof Fields on Google Onboarding */}
               {verifyOnly && onboardRole !== 'supplier' && (
-                <div className="rounded-[18px] bg-[#f5f2ec]/80 border border-[#16161d]/[0.08] p-4 space-y-1">
-                  <p className="text-xs font-semibold text-[#16161d]">
-                    Keystone Cargo Hub · WH-KEYSTONE-01
-                  </p>
-                  <p className="text-xs text-[#4f4f5c]">
-                    {onboardRole === 'guard'
-                      ? 'Your Google account will be registered as a Gate Guard for Main Gate Check-In.'
-                      : 'Your Google account will be registered as a Dock Supervisor with full bay & schedule control.'}
-                  </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="auth-staff-id" className={LABEL_CLS}>
+                      {onboardRole === 'guard'
+                        ? 'Guard Badge ID (GRD01–GRD20)'
+                        : 'Supervisor ID (SUP01–SUP02)'}
+                    </label>
+                    <input
+                      id="auth-staff-id"
+                      type="text"
+                      required
+                      value={staffId}
+                      onChange={(e) => setStaffId(e.target.value.toUpperCase())}
+                      placeholder={onboardRole === 'guard' ? 'GRD01' : 'SUP01'}
+                      className={`${INPUT_CLS} font-mono uppercase`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="auth-wh-code" className={LABEL_CLS}>
+                      Warehouse Code
+                    </label>
+                    <input
+                      id="auth-wh-code"
+                      type="text"
+                      required
+                      value={warehouseCode}
+                      onChange={(e) =>
+                        setWarehouseCode(e.target.value.toUpperCase())
+                      }
+                      placeholder="WH-KEYSTONE-01"
+                      className={`${INPUT_CLS} font-mono uppercase`}
+                    />
+                  </div>
                 </div>
               )}
 

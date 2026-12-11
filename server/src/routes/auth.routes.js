@@ -70,6 +70,7 @@ function sanitizeUser(user) {
     gstin: user.gstin || '',
     primaryPlate: user.primaryPlate || '',
     fleetRcNumber: user.fleetRcNumber || '',
+    staffId: user.staffId || '',
     fleetVerified: Boolean(user.fleetVerified || user.role !== ROLES.SUPPLIER),
     warehouseId: user.warehouseId || null,
   };
@@ -204,6 +205,8 @@ router.post(
       gstin: z.string().trim().max(20).optional().default(''),
       primaryPlate: z.string().trim().max(24).optional().default(''),
       fleetRcNumber: z.string().trim().max(40).optional().default(''),
+      staffId: z.string().trim().max(24).optional().default(''),
+      warehouseCode: z.string().trim().max(32).optional().default(''),
     });
     const data = schema.parse(req.body || {});
     const user = await User.findById(req.user._id);
@@ -220,8 +223,27 @@ router.post(
       await user.save();
       await seedSupplierFleet(user._id, data.primaryPlate, user.name);
     } else {
-      const wh = await Warehouse.findOne();
+      const cleanId = data.staffId.toUpperCase();
+      if (data.role === ROLES.GUARD && !/^GRD(0[1-9]|1[0-9]|20)$/.test(cleanId)) {
+        throw new AppError(
+          400,
+          'Enter a valid Guard Badge ID between GRD01 and GRD20',
+          'INVALID_STAFF_ID'
+        );
+      }
+      if (data.role === ROLES.SUPERVISOR && !/^SUP0[1-2]$/.test(cleanId)) {
+        throw new AppError(
+          400,
+          'Enter a valid Supervisor Manager ID (SUP01 or SUP02)',
+          'INVALID_STAFF_ID'
+        );
+      }
+      const wh =
+        (data.warehouseCode
+          ? await Warehouse.findOne({ code: data.warehouseCode.toUpperCase() })
+          : null) || (await Warehouse.findOne());
       if (!wh) throw new AppError(500, 'No warehouse configured', 'NO_WAREHOUSE');
+      user.staffId = cleanId;
       user.warehouseId = wh._id;
       user.companyName = wh.name;
       user.fleetVerified = true;

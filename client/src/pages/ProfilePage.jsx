@@ -136,6 +136,16 @@ export default function ProfilePage({ onBack }) {
                   : 'All Active Warehouses'}
               </span>
             </div>
+            {user.staffId && (
+              <div className="pt-2 border-t border-[#16161d]/[0.06]">
+                <p className="text-xs font-mono text-[#46464E]">
+                  Verified Staff ID:{' '}
+                  <span className="font-semibold text-[#0B0B0C]">
+                    {user.staffId}
+                  </span>
+                </p>
+              </div>
+            )}
             {user.role === 'supplier' && user.fleetVerified && (
               <div className="pt-2 border-t border-[#16161d]/[0.06] space-y-1.5">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[11px] font-semibold text-[#065F46]">

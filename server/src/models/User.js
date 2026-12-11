@@ -49,6 +49,12 @@ const userSchema = new mongoose.Schema(
       uppercase: true,
       default: '',
     },
+    staffId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
     fleetVerified: {
       type: Boolean,
       default: false,

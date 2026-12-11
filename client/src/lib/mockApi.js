@@ -608,6 +608,14 @@ export async function handleMockRequest(path, options = {}) {
       curUser.fleetVerified = true;
       seedMockFleetForSupplier(curUser.id, curUser.primaryPlate, curUser.name);
     } else {
+      const cleanId = (body.staffId || '').trim().toUpperCase();
+      if (curUser.role === 'guard' && !/^GRD(0[1-9]|1[0-9]|20)$/.test(cleanId)) {
+        throw new Error('Enter a valid Guard Badge ID between GRD01 and GRD20');
+      }
+      if (curUser.role === 'supervisor' && !/^SUP0[1-2]$/.test(cleanId)) {
+        throw new Error('Enter a valid Supervisor Manager ID (SUP01 or SUP02)');
+      }
+      curUser.staffId = cleanId;
       curUser.warehouseId = WAREHOUSE._id;
       curUser.companyName = WAREHOUSE.name;
       curUser.fleetVerified = true;
