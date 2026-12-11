@@ -17,6 +17,13 @@ function AppShell() {
     fetch('/api/health').catch(() => {});
   }, []);
 
+  // Reset authView once logged in so signing out always returns to LandingPage
+  useEffect(() => {
+    if (user) {
+      setAuthView(null);
+    }
+  }, [user]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f5f2ec] flex flex-col items-center justify-center gap-3 text-sm text-[#4f4f5c]">

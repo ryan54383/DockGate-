@@ -27,6 +27,7 @@ import {
 export default function GuardDashboard() {
   const [activeNav, setActiveNav] = useState('checkin');
   const [vehicles, setVehicles] = useState([]);
+  const [bays, setBays] = useState([]);
   const [trackingData, setTrackingData] = useState({
     warehouse: null,
     trucks: [],
@@ -49,12 +50,14 @@ export default function GuardDashboard() {
     if (!silent) setLoading(true);
     setError('');
     try {
-      const [res, trkRes] = await Promise.all([
+      const [res, trkRes, bayRes] = await Promise.all([
         api.getGuardQueue(''),
         api.getInboundTracking(),
+        api.getGuardBays().catch(() => ({ bays: [] })),
       ]);
       setVehicles(res.vehicles);
       if (trkRes) setTrackingData(trkRes);
+      if (bayRes?.bays) setBays(bayRes.bays);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -88,13 +91,22 @@ export default function GuardDashboard() {
   const alertVehicles = vehicles.filter(
     (v) => v.slotEnd && new Date(v.slotEnd).getTime() < Date.now()
   );
-  const bayOccupancy = ['BAY-01', 'BAY-02', 'BAY-03', 'BAY-04', 'BAY-05', 'BAY-06', 'BAY-07', 'BAY-08'].map(
-    (code) => {
-      const docked = atDockVehicles.find((v) => v.bayCode === code);
-      const next = arrivingVehicles.find((v) => v.bayCode === code);
-      return { code, docked, next };
-    }
-  );
+  const bayOccupancy = (
+    bays.length > 0
+      ? bays
+      : ['BAY-01', 'BAY-02', 'BAY-03', 'BAY-04', 'BAY-05', 'BAY-06', 'BAY-07', 'BAY-08'].map(
+          (code) => ({ _id: code, bayCode: code, status: 'ACTIVE' })
+        )
+  ).map((bay) => {
+    const docked = atDockVehicles.find((v) => v.bayCode === bay.bayCode);
+    const next = arrivingVehicles.find((v) => v.bayCode === bay.bayCode);
+    return {
+      code: bay.bayCode,
+      status: bay.status || 'ACTIVE',
+      docked,
+      next,
+    };
+  });
   const arrivingCount = arrivingVehicles.length;
   const atDockCount = atDockVehicles.length;
 
@@ -622,56 +634,69 @@ export default function GuardDashboard() {
         <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-[#16161d]">
-              Docking Apron Status (8 Bays)
+              Docking Apron Status ({bayOccupancy.length} Bays)
             </h2>
             <span className="text-xs text-[#6e6e7a]">
-              {atDockCount} occupied · {Math.max(0, 8 - atDockCount)} open
+              {atDockCount} occupied ·{' '}
+              {bayOccupancy.filter((b) => b.status !== 'ACTIVE').length} closed ·{' '}
+              {bayOccupancy.filter((b) => b.status === 'ACTIVE' && !b.docked).length} open
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
-            {bayOccupancy.map((b) => (
-              <div
-                key={b.code}
-                className={`rounded-[20px] border p-4 space-y-2 ${
-                  b.docked
-                    ? 'bg-white border-[#16161d]/20 shadow-xs'
-                    : 'bg-[#f5f2ec]/75 border-[#16161d]/[0.08]'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-sm font-bold text-[#16161d]">
-                    {b.code}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                      b.docked
-                        ? 'bg-[#16161d] text-white'
-                        : 'bg-[#16a34a] text-white'
-                    }`}
-                  >
-                    {b.docked ? 'Occupied' : 'Open'}
-                  </span>
-                </div>
-                {b.docked ? (
-                  <div className="pt-1">
-                    <p className="font-mono text-xs font-bold text-[#16161d]">
-                      {b.docked.plateNumber}
-                    </p>
-                    <p className="text-[11px] text-[#4f4f5c] truncate">
-                      {b.docked.driverName}
-                    </p>
+            {bayOccupancy.map((b) => {
+              const isClosed = b.status !== 'ACTIVE';
+              return (
+                <div
+                  key={b.code}
+                  className={`rounded-[20px] border p-4 space-y-2 ${
+                    isClosed
+                      ? 'bg-[#fff7ed] border-[#fed7aa]'
+                      : b.docked
+                      ? 'bg-white border-[#16161d]/20 shadow-xs'
+                      : 'bg-[#f5f2ec]/75 border-[#16161d]/[0.08]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-sm font-bold text-[#16161d]">
+                      {b.code}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        isClosed
+                          ? 'bg-[#c2410c] text-white'
+                          : b.docked
+                          ? 'bg-[#16161d] text-white'
+                          : 'bg-[#16a34a] text-white'
+                      }`}
+                    >
+                      {isClosed ? 'Closed' : b.docked ? 'Occupied' : 'Open'}
+                    </span>
                   </div>
-                ) : b.next ? (
-                  <p className="text-[11px] text-[#8a3f14] pt-1 truncate">
-                    Next: {b.next.plateNumber}
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-[#6e6e7a] pt-1">
-                    Clear for incoming traffic
-                  </p>
-                )}
-              </div>
-            ))}
+                  {isClosed ? (
+                    <p className="text-[11px] text-[#9a3412] pt-1">
+                      Closed by supervisor
+                    </p>
+                  ) : b.docked ? (
+                    <div className="pt-1">
+                      <p className="font-mono text-xs font-bold text-[#16161d]">
+                        {b.docked.plateNumber}
+                      </p>
+                      <p className="text-[11px] text-[#4f4f5c] truncate">
+                        {b.docked.driverName}
+                      </p>
+                    </div>
+                  ) : b.next ? (
+                    <p className="text-[11px] text-[#8a3f14] pt-1 truncate">
+                      Next: {b.next.plateNumber}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[#6e6e7a] pt-1">
+                      Clear for incoming traffic
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

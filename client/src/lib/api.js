@@ -2,15 +2,30 @@ import { handleMockRequest } from './mockApi.js';
 
 const API_BASE = '/api';
 
+// Clear any legacy persistent token so closing the browser always logs out
+try {
+  localStorage.removeItem('dockgate_token');
+} catch {
+  // ignore
+}
+
 export function getStoredToken() {
-  return localStorage.getItem('dockgate_token');
+  try {
+    return sessionStorage.getItem('dockgate_token');
+  } catch {
+    return null;
+  }
 }
 
 export function setStoredToken(token) {
-  if (token) {
-    localStorage.setItem('dockgate_token', token);
-  } else {
-    localStorage.removeItem('dockgate_token');
+  try {
+    if (token) {
+      sessionStorage.setItem('dockgate_token', token);
+    } else {
+      sessionStorage.removeItem('dockgate_token');
+    }
+  } catch {
+    // ignore
   }
 }
 
@@ -145,6 +160,7 @@ export const api = {
 
   getGuardQueue: (search = '') =>
     request(`/guard/queue${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  getGuardBays: () => request('/guard/bays'),
   checkInVehicle: (id, note = '') =>
     request(`/guard/bookings/${id}/check-in`, {
       method: 'POST',

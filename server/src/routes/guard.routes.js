@@ -42,6 +42,17 @@ function toGuardVehicleView(booking, bayCode) {
  * - Never exposes poNumber, cargoType, notes, or supplier details
  */
 router.get(
+  '/bays',
+  asyncHandler(async (req, res) => {
+    const bays = await Bay.find({ warehouseId: req.user.warehouseId })
+      .select('_id bayCode name dockType status operatingHours')
+      .sort({ bayCode: 1 })
+      .lean();
+    res.json({ bays });
+  })
+);
+
+router.get(
   '/queue',
   asyncHandler(async (req, res) => {
     await autoExpireNoShows(req.user.warehouseId);

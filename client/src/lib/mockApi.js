@@ -430,7 +430,12 @@ function generateUniqueMockPin() {
 }
 
 function getCurrentMockUser() {
-  const token = localStorage.getItem('dockgate_token') || '';
+  let token = '';
+  try {
+    token = sessionStorage.getItem('dockgate_token') || '';
+  } catch {
+    token = '';
+  }
   if (!token.startsWith('mock:')) return null;
   const userId = token.slice(5);
   return USERS.find((u) => u.id === userId) || null;
@@ -1204,6 +1209,21 @@ export async function handleMockRequest(path, options = {}) {
 
     saveMockState();
     return { bay, reassignedCount, strandedCount };
+  }
+
+  if (pathname === '/guard/bays' && method === 'GET') {
+    return {
+      bays: bays
+        .filter((b) => b.warehouseId === WAREHOUSE._id)
+        .map((b) => ({
+          _id: b._id,
+          bayCode: b.bayCode,
+          name: b.name,
+          dockType: b.dockType,
+          status: b.status,
+          operatingHours: b.operatingHours || null,
+        })),
+    };
   }
 
   if (pathname === '/guard/queue' && method === 'GET') {

@@ -139,6 +139,21 @@ export async function createSupplierBooking({
     throw new AppError(404, 'Warehouse not found or inactive', 'WAREHOUSE_INACTIVE');
   }
 
+  // Enforce per-bay custom operating hours when configured by Supervisor
+  const istHour = new Date(start.getTime() + 330 * 60 * 1000).getUTCHours();
+  candidateBays = candidateBays.filter((b) => {
+    const bStart = b.operatingHours?.startHour ?? warehouse.operatingHours.startHour;
+    const bEnd = b.operatingHours?.endHour ?? warehouse.operatingHours.endHour;
+    return istHour >= bStart && istHour < bEnd;
+  });
+  if (candidateBays.length === 0) {
+    throw new AppError(
+      409,
+      'Selected bay or truck type is closed during this time slot',
+      'BAY_CLOSED_FOR_SLOT'
+    );
+  }
+
   if (!isWithinOperatingHours(start, warehouse.operatingHours)) {
     throw new AppError(
       400,

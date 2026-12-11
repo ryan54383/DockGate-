@@ -121,6 +121,8 @@ export default function SupplierDashboard() {
 
   useEffect(() => {
     loadBookings(page, search);
+    const timer = setInterval(() => loadBookings(page, search), 30000);
+    return () => clearInterval(timer);
   }, [page, search]);
 
   useEffect(() => {

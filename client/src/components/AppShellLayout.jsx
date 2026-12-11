@@ -9,7 +9,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import BrandMark from './BrandMark.jsx';
-import { isOfflinePreview } from '../lib/api.js';
 import ProfilePage from '../pages/ProfilePage.jsx';
 import SettingsPage from '../pages/SettingsPage.jsx';
 
@@ -58,7 +57,6 @@ export default function AppShellLayout({
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountView, setAccountView] = useState(null);
-  const offline = isOfflinePreview();
 
   const rolePill = ROLE_PILL[user?.role] || ROLE_PILL.supervisor;
   const initials = getInitials(user?.name);
