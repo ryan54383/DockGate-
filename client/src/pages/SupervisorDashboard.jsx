@@ -497,7 +497,6 @@ export default function SupervisorDashboard() {
       ]}
       activeNav={activeNav}
       onSelectNav={setActiveNav}
-      warehouseSelector={warehouseSelector}
       pageTitle={
         activeNav === 'docks'
           ? activeWarehouse?.name || 'Warehouse Schedule Board'

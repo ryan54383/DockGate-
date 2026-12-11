@@ -536,7 +536,6 @@ export default function SupplierDashboard() {
       navItems={navItems}
       activeNav={activeNav}
       onSelectNav={setActiveNav}
-      warehouseSelector={warehouseSelector}
       pageTitle={
         activeNav === 'book'
           ? 'Schedule a Dock Appointment'
