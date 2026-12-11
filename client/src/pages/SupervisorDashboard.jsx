@@ -851,7 +851,7 @@ export default function SupervisorDashboard() {
                             </span>
                           ) : docked ? (
                             <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#16161d] text-white text-[10px] font-semibold">
-                              Occupied · At Dock
+                              Occupied
                             </span>
                           ) : (
                             <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#16a34a] text-white text-[10px] font-semibold">
@@ -1063,7 +1063,7 @@ export default function SupervisorDashboard() {
                       </span>
                     ) : docked ? (
                       <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#16161d] text-white text-[10px] font-semibold">
-                        Occupied · At Dock
+                        Occupied
                       </span>
                     ) : (
                       <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#16a34a] text-white text-[10px] font-semibold">
