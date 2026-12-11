@@ -45,6 +45,8 @@ export default function SupervisorDashboard() {
   const [statusFilter, setStatusFilter] = useState('');
   const [batchApproving, setBatchApproving] = useState(false);
   const [events, setEvents] = useState([]);
+  const [eventsTab, setEventsTab] = useState('ALL');
+  const [eventsSearch, setEventsSearch] = useState('');
   const [eventsPage, setEventsPage] = useState(1);
   const [eventsPagination, setEventsPagination] = useState({
     page: 1,
@@ -318,6 +320,49 @@ export default function SupervisorDashboard() {
     URL.revokeObjectURL(url);
   }
 
+  function handleExportEventsCsv() {
+    const header = ['Time', 'Plate', 'Bay', 'From', 'To', 'Note', 'Operator'];
+    const rows = filteredEvents.map((ev) => [
+      formatLocalDateTime(ev.occurredAt),
+      ev.bookingId?.plateNumber || '',
+      ev.bayId?.bayCode || '',
+      ev.fromStatus || '',
+      ev.toStatus || '',
+      ev.note || '',
+      ev.actorId?.name
+        ? `${ev.actorId.name} (${ev.actorRole || ev.actorId.role || ''})`
+        : 'System (Auto)',
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dockgate-gate-log-${todayUtcDateStr()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const checkInEventsCount = events.filter((e) => e.toStatus === 'CHECKED_IN').length;
+  const approvalEventsCount = events.filter((e) => e.toStatus === 'APPROVED').length;
+  const missedEventsCount = events.filter((e) => e.toStatus === 'NO_SHOW').length;
+
+  const filteredEvents = events.filter((ev) => {
+    if (eventsTab === 'CHECKIN' && ev.toStatus !== 'CHECKED_IN') return false;
+    if (eventsTab === 'APPROVAL' && ev.toStatus !== 'APPROVED') return false;
+    if (eventsTab === 'MISSED' && ev.toStatus !== 'NO_SHOW') return false;
+    const q = eventsSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (ev.bookingId?.plateNumber || '').toLowerCase().includes(q) ||
+      (ev.bayId?.bayCode || '').toLowerCase().includes(q) ||
+      (ev.note || '').toLowerCase().includes(q) ||
+      (ev.actorId?.name || '').toLowerCase().includes(q)
+    );
+  });
+
   const openBaysCount = bays.filter((b) => b.status === 'ACTIVE').length;
   const closedBaysCount = bays.length - openBaysCount;
   const capacityPct = bays.length
@@ -404,17 +449,21 @@ export default function SupervisorDashboard() {
           ? `${activeWarehouse?.address || 'Northgate Hub'} · ${hoursForm.startHour}:00–${hoursForm.endHour}:00 IST`
           : 'Append-only audit trail of all bookings, check-ins, and bay updates'
       }
-      searchValue={search}
+      searchValue={activeNav === 'docks' ? search : eventsSearch}
       onSearchChange={
         activeNav === 'docks'
           ? (v) => {
               setSearch(v);
               setBookingsPage(1);
             }
-          : null
+          : (v) => setEventsSearch(v)
       }
-      searchPlaceholder="Search plate, Gate Pass, or supplier..."
-      hideSearchBar={activeNav !== 'docks'}
+      searchPlaceholder={
+        activeNav === 'docks'
+          ? 'Search plate, Gate Pass, or supplier...'
+          : 'Search activity, truck, bay, or note...'
+      }
+      hideSearchBar={false}
       headerActions={
         activeNav === 'docks' ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -447,7 +496,16 @@ export default function SupervisorDashboard() {
               Add Bay
             </button>
           </div>
-        ) : null
+        ) : (
+          <button
+            type="button"
+            onClick={handleExportEventsCsv}
+            className="btn-press min-h-10 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/85 ring-1 ring-white/95 hover:bg-white text-xs font-semibold text-[#16161d] shadow-2xs"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
+        )
       }
     >
       {notice && (
@@ -1154,106 +1212,210 @@ export default function SupervisorDashboard() {
 
       {/* VIEW 2: GATE LOG */}
       {activeNav === 'history' && (
-        <section className="bg-white/80 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-          {/* Mobile responsive card list */}
-          <div className="md:hidden p-4 space-y-3">
-            {events.map((ev) => (
-              <div
-                key={ev._id}
-                className="rounded-[20px] bg-[#f5f2ec]/75 ring-1 ring-[#16161d]/[0.06] p-4 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-sm font-bold text-[#16161d]">
-                    {ev.bookingId?.plateNumber || '—'}{' '}
-                    <span className="text-[#8b8b97] font-normal">·</span>{' '}
-                    {ev.bayId?.bayCode || '—'}
-                  </span>
-                  <span className="text-[11px] text-[#4f4f5c] tabular-nums">
-                    {formatLocalDateTime(ev.occurredAt)}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <StatusBadge status={ev.fromStatus} />
-                  <span className="text-[#8b8b97] text-xs">→</span>
-                  <StatusBadge status={ev.toStatus} />
-                </div>
-                {ev.note && (
-                  <p className="text-xs text-[#4f4f5c] pt-1 border-t border-[#16161d]/[0.06]">
-                    {ev.note}
-                  </p>
-                )}
-              </div>
-            ))}
+        <div className="space-y-5">
+          {/* 4-Card Audit KPI Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Total Events
+              </span>
+              <p className="font-mono text-2xl font-bold text-[#16161d] mt-1 tabular-nums">
+                {eventsPagination.total || events.length}
+              </p>
+              <p className="text-[11px] text-[#6e6e7a] mt-1">
+                Append-only audit trail
+              </p>
+            </div>
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Gate Check-Ins
+              </span>
+              <p className="font-mono text-2xl font-bold text-[#16a34a] mt-1 tabular-nums">
+                {checkInEventsCount}
+              </p>
+              <p className="text-[11px] text-[#6e6e7a] mt-1">
+                Verified at main gate
+              </p>
+            </div>
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Approvals
+              </span>
+              <p className="font-mono text-2xl font-bold text-[#16161d] mt-1 tabular-nums">
+                {approvalEventsCount}
+              </p>
+              <p className="text-[11px] text-[#6e6e7a] mt-1">
+                Instant &amp; supervisor approved
+              </p>
+            </div>
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-4 sm:p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Missed Slots
+              </span>
+              <p className="font-mono text-2xl font-bold text-[#9a3412] mt-1 tabular-nums">
+                {missedEventsCount}
+              </p>
+              <p className="text-[11px] text-[#6e6e7a] mt-1">
+                Auto-released after 30m
+              </p>
+            </div>
           </div>
 
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="bg-[#F4F7FA] border-b border-[#DCE3EC]">
-                  <th className="px-4 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
-                    Time
-                  </th>
-                  <th className="px-3 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
-                    Truck &amp; Bay
-                  </th>
-                  <th className="px-3 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
-                    Transition
-                  </th>
-                  <th className="px-4 py-3 text-[11px] font-semibold text-[#64748B] uppercase tracking-wider">
-                    Note
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
-                {events.map((ev) => (
-                  <tr key={ev._id} className="hover:bg-[#F8FAFC]">
-                    <td className="px-4 py-3 text-xs text-[#64748B] tabular-nums whitespace-nowrap">
-                      {formatLocalDateTime(ev.occurredAt)}
-                    </td>
-                    <td className="px-3 py-3 font-mono text-sm font-semibold text-[#0F172A] whitespace-nowrap">
-                      {ev.bookingId?.plateNumber || '—'}{' '}
-                      <span className="text-[#94A3B8] font-normal">·</span>{' '}
-                      {ev.bayId?.bayCode || '—'}
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <StatusBadge status={ev.fromStatus} />{' '}
-                      <span className="text-[#94A3B8] mx-1">→</span>
-                      <StatusBadge status={ev.toStatus} />
-                    </td>
-                    <td className="px-4 py-3 text-xs text-[#64748B]">
-                      {ev.note || '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {eventsPagination.totalPages > 1 && (
-            <div className="px-5 py-3.5 border-t border-[#DCE3EC] flex items-center justify-between text-xs text-[#64748B]">
-              <span>
-                Page {eventsPagination.page} of {eventsPagination.totalPages}
-              </span>
-              <div className="flex gap-2">
+          <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            {/* Underline Activity Filter Tabs */}
+            <div className="px-4 sm:px-6 pt-3 border-b border-[#16161d]/[0.07] flex items-center gap-5 overflow-x-auto">
+              {[
+                { id: 'ALL', label: `All Activity (${events.length})` },
+                { id: 'CHECKIN', label: `Check-ins (${checkInEventsCount})` },
+                { id: 'APPROVAL', label: `Approvals (${approvalEventsCount})` },
+                { id: 'MISSED', label: `Missed Slots (${missedEventsCount})` },
+              ].map((t) => (
                 <button
+                  key={t.id}
                   type="button"
-                  disabled={eventsPage <= 1}
-                  onClick={() => setEventsPage((p) => p - 1)}
-                  className="btn-press px-3 py-1.5 rounded-[6px] border border-[#DCE3EC] bg-white font-semibold disabled:opacity-40"
+                  onClick={() => setEventsTab(t.id)}
+                  className={`pb-3 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors ${
+                    eventsTab === t.id
+                      ? 'border-[#16161d] text-[#16161d]'
+                      : 'border-transparent text-[#6e6e7a] hover:text-[#16161d]'
+                  }`}
                 >
-                  Previous
+                  {t.label}
                 </button>
-                <button
-                  type="button"
-                  disabled={eventsPage >= eventsPagination.totalPages}
-                  onClick={() => setEventsPage((p) => p + 1)}
-                  className="btn-press px-3 py-1.5 rounded-[6px] border border-[#DCE3EC] bg-white font-semibold disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </div>
+              ))}
             </div>
-          )}
-        </section>
+
+            {filteredEvents.length === 0 ? (
+              <div className="p-10 text-center text-sm text-[#6e6e7a]">
+                No matching activity records.
+              </div>
+            ) : (
+              <>
+                {/* Mobile responsive card list */}
+                <div className="md:hidden p-4 space-y-3">
+                  {filteredEvents.map((ev) => (
+                    <div
+                      key={ev._id}
+                      className="rounded-[20px] bg-[#f5f2ec]/75 ring-1 ring-[#16161d]/[0.06] p-4 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-sm font-bold text-[#16161d]">
+                            {ev.bookingId?.plateNumber || '—'}
+                          </span>
+                          {ev.bayId?.bayCode && (
+                            <span className="px-2 py-0.5 rounded-md bg-white border border-[#16161d]/10 font-mono text-[11px] font-semibold text-[#4f4f5c]">
+                              {ev.bayId.bayCode}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[#4f4f5c] tabular-nums">
+                          {formatLocalDateTime(ev.occurredAt)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status={ev.fromStatus} />
+                        <span className="text-[#8b8b97] text-xs">→</span>
+                        <StatusBadge status={ev.toStatus} />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#16161d]/[0.06] text-xs text-[#4f4f5c]">
+                        <span>{ev.note || '—'}</span>
+                        <span className="text-[11px] text-[#6e6e7a]">
+                          {ev.actorId?.name || 'System (Auto)'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="bg-[#f5f2ec]/60 border-b border-[#16161d]/[0.07]">
+                        <th className="px-5 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                          Time
+                        </th>
+                        <th className="px-3 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                          Truck &amp; Bay
+                        </th>
+                        <th className="px-3 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                          Transition
+                        </th>
+                        <th className="px-3 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                          Note
+                        </th>
+                        <th className="px-5 py-3 text-[11px] font-semibold text-[#6e6e7a] uppercase tracking-wider">
+                          User / Operator
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#16161d]/[0.06]">
+                      {filteredEvents.map((ev) => (
+                        <tr
+                          key={ev._id}
+                          className="hover:bg-[#f5f2ec]/40 transition-colors"
+                        >
+                          <td className="px-5 py-3.5 text-xs font-medium text-[#16161d] tabular-nums whitespace-nowrap">
+                            {formatLocalDateTime(ev.occurredAt)}
+                          </td>
+                          <td className="px-3 py-3.5 whitespace-nowrap">
+                            <span className="font-mono text-sm font-semibold text-[#16161d]">
+                              {ev.bookingId?.plateNumber || '—'}
+                            </span>
+                            {ev.bayId?.bayCode && (
+                              <span className="ml-2 px-2 py-0.5 rounded-md bg-[#f5f2ec] border border-[#16161d]/[0.08] font-mono text-[11px] font-semibold text-[#4f4f5c]">
+                                {ev.bayId.bayCode}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3.5 whitespace-nowrap">
+                            <StatusBadge status={ev.fromStatus} />{' '}
+                            <span className="text-[#8b8b97] mx-1">→</span>
+                            <StatusBadge status={ev.toStatus} />
+                          </td>
+                          <td className="px-3 py-3.5 text-xs text-[#4f4f5c]">
+                            {ev.note || '—'}
+                          </td>
+                          <td className="px-5 py-3.5 text-xs text-[#4f4f5c] whitespace-nowrap">
+                            {ev.actorId?.name
+                              ? `${ev.actorId.name} (${ev.actorRole || ev.actorId.role || 'staff'})`
+                              : 'System (Auto)'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+
+            {eventsPagination.totalPages > 1 && (
+              <div className="px-5 py-3.5 border-t border-[#16161d]/[0.07] flex items-center justify-between text-xs text-[#6e6e7a]">
+                <span>
+                  Page {eventsPagination.page} of {eventsPagination.totalPages}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={eventsPage <= 1}
+                    onClick={() => setEventsPage((p) => p - 1)}
+                    className="btn-press px-3 py-1.5 rounded-full border border-[#16161d]/10 bg-white font-semibold disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={eventsPage >= eventsPagination.totalPages}
+                    onClick={() => setEventsPage((p) => p + 1)}
+                    className="btn-press px-3 py-1.5 rounded-full border border-[#16161d]/10 bg-white font-semibold disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
       {/* Add Warehouse Modal (Multi-Warehouse SaaS) */}
