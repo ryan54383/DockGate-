@@ -171,27 +171,6 @@ export default function AppShellLayout({
           </p>
           <button
             type="button"
-            aria-current={accountView === 'profile' ? 'page' : undefined}
-            onClick={() => {
-              setAccountView('profile');
-              setMobileOpen(false);
-            }}
-            className={`btn-press w-full min-h-11 lg:min-h-10 flex items-center gap-2.5 px-3.5 py-2 rounded-full text-[13px] text-left transition-all ${
-              accountView === 'profile'
-                ? 'bg-[#16161d] text-white font-semibold shadow-sm'
-                : 'text-[#4f4f5c] hover:text-[#16161d] hover:bg-white/70 font-medium'
-            }`}
-          >
-            <UserIcon
-              aria-hidden="true"
-              className={`w-4 h-4 shrink-0 ${
-                accountView === 'profile' ? 'text-[#f7dcb8]' : 'text-[#6e6e7a]'
-              }`}
-            />
-            <span>Profile</span>
-          </button>
-          <button
-            type="button"
             aria-current={accountView === 'settings' ? 'page' : undefined}
             onClick={() => {
               setAccountView('settings');
