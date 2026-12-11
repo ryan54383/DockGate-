@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ClipboardList,
   LogIn,
   LogOut as ExitIcon,
@@ -10,6 +11,7 @@ import {
   RefreshCw,
   Search,
   Truck,
+  Warehouse,
   X,
 } from 'lucide-react';
 import AppShellLayout from '../components/AppShellLayout.jsx';
@@ -83,6 +85,16 @@ export default function GuardDashboard() {
 
   const arrivingVehicles = vehicles.filter((v) => v.status === 'APPROVED');
   const atDockVehicles = vehicles.filter((v) => v.status === 'CHECKED_IN');
+  const alertVehicles = vehicles.filter(
+    (v) => v.slotEnd && new Date(v.slotEnd).getTime() < Date.now()
+  );
+  const bayOccupancy = ['BAY-01', 'BAY-02', 'BAY-03', 'BAY-04', 'BAY-05', 'BAY-06', 'BAY-07', 'BAY-08'].map(
+    (code) => {
+      const docked = atDockVehicles.find((v) => v.bayCode === code);
+      const next = arrivingVehicles.find((v) => v.bayCode === code);
+      return { code, docked, next };
+    }
+  );
   const arrivingCount = arrivingVehicles.length;
   const atDockCount = atDockVehicles.length;
 
@@ -139,6 +151,13 @@ export default function GuardDashboard() {
         },
         { id: 'walkin', label: 'Walk-In Entry', icon: Plus },
         { id: 'map', label: 'Yard Map', icon: MapPin },
+        { id: 'baystatus', label: 'Bay Status', icon: Warehouse },
+        {
+          id: 'alerts',
+          label: 'Late & Overstay',
+          icon: AlertTriangle,
+          badge: alertVehicles.length,
+        },
         { id: 'shift', label: 'Shift Summary', icon: ClipboardList },
       ]}
       activeNav={activeNav}
@@ -152,6 +171,10 @@ export default function GuardDashboard() {
           ? 'Walk-In Truck Entry'
           : activeNav === 'map'
           ? 'Live Gate & Yard Map'
+          : activeNav === 'baystatus'
+          ? 'Live Bay Occupancy'
+          : activeNav === 'alerts'
+          ? 'Late Arrivals & Overstay Alerts'
           : 'Gate Shift Summary'
       }
       pageSubtitle={
@@ -163,6 +186,10 @@ export default function GuardDashboard() {
           ? 'Assign an open bay on the spot for unscheduled arrivals'
           : activeNav === 'map'
           ? 'Approaching and docked trucks sharing live GPS'
+          : activeNav === 'baystatus'
+          ? 'Read-only live view of bay occupancy to direct incoming trucks'
+          : activeNav === 'alerts'
+          ? 'Vehicles past their scheduled 1-hour slot window requiring gate follow-up'
           : "Today's gate throughput and shift handover overview"
       }
       hideSearchBar
@@ -590,7 +617,123 @@ export default function GuardDashboard() {
         />
       )}
 
-      {/* VIEW 5: SHIFT SUMMARY */}
+      {/* VIEW 5: BAY OCCUPANCY (READ-ONLY) */}
+      {activeNav === 'baystatus' && (
+        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold text-[#16161d]">
+              Docking Apron Status (8 Bays)
+            </h2>
+            <span className="text-xs text-[#6e6e7a]">
+              {atDockCount} occupied · {Math.max(0, 8 - atDockCount)} open
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+            {bayOccupancy.map((b) => (
+              <div
+                key={b.code}
+                className={`rounded-[20px] border p-4 space-y-2 ${
+                  b.docked
+                    ? 'bg-white border-[#16161d]/20 shadow-xs'
+                    : 'bg-[#f5f2ec]/75 border-[#16161d]/[0.08]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-sm font-bold text-[#16161d]">
+                    {b.code}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      b.docked
+                        ? 'bg-[#16161d] text-white'
+                        : 'bg-[#16a34a] text-white'
+                    }`}
+                  >
+                    {b.docked ? 'Occupied' : 'Open'}
+                  </span>
+                </div>
+                {b.docked ? (
+                  <div className="pt-1">
+                    <p className="font-mono text-xs font-bold text-[#16161d]">
+                      {b.docked.plateNumber}
+                    </p>
+                    <p className="text-[11px] text-[#4f4f5c] truncate">
+                      {b.docked.driverName}
+                    </p>
+                  </div>
+                ) : b.next ? (
+                  <p className="text-[11px] text-[#8a3f14] pt-1 truncate">
+                    Next: {b.next.plateNumber}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-[#6e6e7a] pt-1">
+                    Clear for incoming traffic
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* VIEW 6: LATE & OVERSTAY ALERTS */}
+      {activeNav === 'alerts' && (
+        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <h2 className="font-display text-base font-semibold text-[#16161d]">
+            Late Arrivals &amp; Overstays ({alertVehicles.length})
+          </h2>
+          {alertVehicles.length === 0 ? (
+            <p className="text-sm text-[#6e6e7a] py-10 text-center">
+              All trucks are currently on schedule—no late or overstaying vehicles.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {alertVehicles.map((v) => (
+                <div
+                  key={v._id}
+                  className="rounded-[22px] bg-[#fff7ed] border border-[#fed7aa] p-5 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-mono text-lg font-bold text-[#16161d]">
+                        {v.plateNumber}
+                      </span>
+                      <p className="text-xs text-[#4f4f5c] mt-0.5">
+                        {v.driverName} · Bay {v.bayCode} ·{' '}
+                        {formatLocalHourWindow(v.slotStart, v.slotEnd)}
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#991B1B] text-[11px] font-semibold">
+                      {v.status === 'CHECKED_IN' ? 'Overstay' : 'Late Arrival'}
+                    </span>
+                  </div>
+                  {v.status === 'APPROVED' ? (
+                    <button
+                      type="button"
+                      disabled={busyId === v._id}
+                      onClick={() => handleAction(v, 'check-in')}
+                      className="btn-press w-full min-h-10 rounded-full bg-[#16161d] text-white text-xs font-medium disabled:opacity-50"
+                    >
+                      Let In → Direct to {v.bayCode}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busyId === v._id}
+                      onClick={() => handleAction(v, 'check-out')}
+                      className="btn-press w-full min-h-10 rounded-full bg-[#16a34a] text-white text-xs font-medium disabled:opacity-50"
+                    >
+                      Check Out Now
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 7: SHIFT SUMMARY */}
       {activeNav === 'shift' && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

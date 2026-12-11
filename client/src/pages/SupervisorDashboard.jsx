@@ -9,9 +9,11 @@ import {
   History,
   LayoutDashboard,
   Link2,
+  MapPin,
   Plus,
   RefreshCw,
   Users,
+  Warehouse,
   X,
 } from 'lucide-react';
 import AppShellLayout from '../components/AppShellLayout.jsx';
@@ -481,12 +483,14 @@ export default function SupervisorDashboard() {
     <AppShellLayout
       navItems={[
         { id: 'docks', label: 'Schedule Board', icon: LayoutDashboard },
+        { id: 'bays', label: 'Loading Bays', icon: Warehouse },
         {
           id: 'appointments',
           label: 'Appointments',
           icon: CalendarDays,
           badge: summary.pendingCount,
         },
+        { id: 'yardmap', label: 'Live Yard Map', icon: MapPin },
         { id: 'carriers', label: 'Carriers & Fleets', icon: Users },
         { id: 'analytics', label: 'Bay Analytics', icon: BarChart3 },
         { id: 'history', label: 'Gate Log', icon: History },
@@ -497,8 +501,12 @@ export default function SupervisorDashboard() {
       pageTitle={
         activeNav === 'docks'
           ? activeWarehouse?.name || 'Warehouse Schedule Board'
+          : activeNav === 'bays'
+          ? 'Loading Bays'
           : activeNav === 'appointments'
           ? 'Scheduled Appointments'
+          : activeNav === 'yardmap'
+          ? 'Live Yard & Approach Map'
           : activeNav === 'carriers'
           ? 'Carriers & Fleets'
           : activeNav === 'analytics'
@@ -508,8 +516,12 @@ export default function SupervisorDashboard() {
       pageSubtitle={
         activeNav === 'docks'
           ? `${activeWarehouse?.address || 'Keystone Cargo Hub'} · ${hoursForm.startHour}:00–${hoursForm.endHour}:00 IST`
+          : activeNav === 'bays'
+          ? 'Manage bay availability, truck types, and maintenance pauses'
           : activeNav === 'appointments'
           ? 'Manage upcoming arrivals, approve pending slots, and export daily schedules'
+          : activeNav === 'yardmap'
+          ? 'Full-screen live GPS view of approaching and docked vehicles'
           : activeNav === 'carriers'
           ? 'Verified transporters and active trucks operating at this warehouse'
           : activeNav === 'analytics'
@@ -532,7 +544,12 @@ export default function SupervisorDashboard() {
           ? 'Search activity, truck, bay, or note...'
           : 'Search plate, Gate Pass, or supplier...'
       }
-      hideSearchBar={activeNav === 'carriers' || activeNav === 'analytics'}
+      hideSearchBar={
+        activeNav === 'carriers' ||
+        activeNav === 'analytics' ||
+        activeNav === 'bays' ||
+        activeNav === 'yardmap'
+      }
       headerActions={
         activeNav === 'docks' ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -565,6 +582,15 @@ export default function SupervisorDashboard() {
               Add Bay
             </button>
           </div>
+        ) : activeNav === 'bays' ? (
+          <button
+            type="button"
+            onClick={() => setShowAddBay(true)}
+            className="btn-press min-h-10 inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium shadow-sm"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Bay
+          </button>
         ) : activeNav === 'appointments' ? (
           <button
             type="button"
@@ -972,7 +998,184 @@ export default function SupervisorDashboard() {
         </>
       )}
 
-      {/* VIEW 2: APPOINTMENTS */}
+      {/* VIEW 2: DEDICATED LOADING BAYS MANAGEMENT */}
+      {activeNav === 'bays' && (
+        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-5 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-bold text-[#16161d]">
+                All Bays ({openBaysCount} Open · {closedBaysCount} Closed)
+              </h3>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                Select any bay to update Open/Closed status, name, or truck type.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadAll(selectedWhId)}
+              className="btn-press px-3.5 py-1.5 rounded-full border border-[#16161d]/10 bg-white text-xs font-semibold text-[#16161d] inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Refresh
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {bays.map((bay) => {
+              const isOpen = bay.status === 'ACTIVE';
+              const docked = occupiedBayMap.get(bay._id);
+              return (
+                <button
+                  key={bay._id}
+                  type="button"
+                  onClick={() => openEditBayModal(bay)}
+                  className={`card-interactive btn-press rounded-[20px] border p-4 text-left min-w-0 flex flex-col justify-between gap-3 ${
+                    editBay?._id === bay._id
+                      ? 'bg-white border-[#16161d] ring-2 ring-[#16161d]/15 shadow-sm'
+                      : !isOpen
+                      ? 'bg-[#fff7ed] border-[#fed7aa]'
+                      : docked
+                      ? 'bg-white border-[#16161d]/20 shadow-xs'
+                      : 'bg-[#f5f2ec]/75 border-[#16161d]/[0.08] hover:bg-white'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-sm text-[#16161d]">
+                        {bay.bayCode}
+                      </span>
+                      <span className="text-[11px] font-mono text-[#6e6e7a]">
+                        {bay.maxWeightKg ? `${Math.round(bay.maxWeightKg / 1000)}t` : '25t'}
+                      </span>
+                    </div>
+                    <div className="text-xs font-medium text-[#3b3b44] mt-0.5 truncate">
+                      {bay.name || formatDockType(bay.dockType)}
+                    </div>
+                    <div className="text-[11px] text-[#6e6e7a] truncate">
+                      {formatDockType(bay.dockType)}
+                    </div>
+                    {docked && (
+                      <div className="font-mono text-[11px] font-semibold text-[#16161d] mt-1.5 truncate">
+                        {docked.plateNumber}
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    {!isOpen ? (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#c2410c] text-white text-[10px] font-semibold">
+                        Closed
+                      </span>
+                    ) : docked ? (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#16161d] text-white text-[10px] font-semibold">
+                        Occupied · At Dock
+                      </span>
+                    ) : (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#16a34a] text-white text-[10px] font-semibold">
+                        Open
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {editBay && (
+            <form
+              onSubmit={handleSaveBayEdit}
+              className="animate-banner-enter rounded-[20px] bg-[#f5f2ec] border border-[#16161d]/12 p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-sm font-bold text-[#16161d]">
+                  Edit {editBay.bayCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEditBay(null)}
+                  className="p-1 rounded-full text-[#6e6e7a] hover:text-[#16161d] hover:bg-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div>
+                  <span className="block text-[11px] font-semibold text-[#4f4f5c] mb-1">
+                    Status
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { id: 'ACTIVE', label: 'Open' },
+                      { id: 'MAINTENANCE', label: 'Closed' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setEditBayForm({ ...editBayForm, status: opt.id })
+                        }
+                        className={`btn-press h-9 rounded-full text-xs font-semibold border ${
+                          editBayForm.status === opt.id
+                            ? 'bg-[#16161d] border-[#16161d] text-white'
+                            : 'bg-white border-[#16161d]/10 text-[#2a2a33]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#4f4f5c] mb-1">
+                    Bay Name
+                  </label>
+                  <input
+                    required
+                    value={editBayForm.name}
+                    onChange={(e) =>
+                      setEditBayForm({ ...editBayForm, name: e.target.value })
+                    }
+                    className="w-full h-9 rounded-[10px] border border-[#16161d]/12 bg-white px-3 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#4f4f5c] mb-1">
+                    Truck Type
+                  </label>
+                  <select
+                    value={editBayForm.dockType}
+                    onChange={(e) =>
+                      setEditBayForm({ ...editBayForm, dockType: e.target.value })
+                    }
+                    className="w-full h-9 rounded-[10px] border border-[#16161d]/12 bg-white px-3 text-xs"
+                  >
+                    <option value="STANDARD">Standard Truck</option>
+                    <option value="REFRIGERATED">Cold / Reefer</option>
+                    <option value="FLATBED">Flatbed / Trailer</option>
+                    <option value="HAZMAT">Hazmat Tanker</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEditBay(null)}
+                  className="px-3.5 py-1.5 rounded-full border border-[#16161d]/10 bg-white text-xs font-semibold text-[#4f4f5c]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-press px-4 py-1.5 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 3: APPOINTMENTS */}
       {activeNav === 'appointments' && (
         <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
           <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-3">
@@ -1137,7 +1340,17 @@ export default function SupervisorDashboard() {
         </section>
       )}
 
-      {/* VIEW 3: CARRIERS & FLEETS */}
+      {/* VIEW 4: FULL-SCREEN LIVE YARD MAP */}
+      {activeNav === 'yardmap' && (
+        <WarehouseMap
+          warehouse={activeWarehouse}
+          trucks={trackingData.trucks}
+          title={`${activeWarehouse?.name || 'Keystone Cargo Hub'} — Live Yard & Inbound Approach`}
+          heightClass="h-[460px] sm:h-[560px]"
+        />
+      )}
+
+      {/* VIEW 5: CARRIERS & FLEETS */}
       {activeNav === 'carriers' && (
         <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
           <div className="px-5 py-4 border-b border-[#16161d]/[0.07] flex items-center justify-between">

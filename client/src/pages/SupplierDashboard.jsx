@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileText,
   History,
   MapPin,
   MessageCircle,
@@ -496,7 +497,14 @@ export default function SupplierDashboard() {
     },
     { id: 'tracking', label: 'Live Tracking', icon: MapPin },
     { id: 'fleet', label: 'Saved Fleet', icon: Users },
+    {
+      id: 'challans',
+      label: 'Challans & POs',
+      icon: FileText,
+      badge: openChallans.length,
+    },
     { id: 'history', label: 'Delivery History', icon: History },
+    { id: 'warehouses', label: 'Warehouses', icon: Building2 },
   ];
 
   const currentWarehouse =
@@ -536,8 +544,12 @@ export default function SupplierDashboard() {
           ? 'My Appointments'
           : activeNav === 'tracking'
           ? 'Live Fleet Tracking'
+          : activeNav === 'challans'
+          ? 'Open Challans & POs'
           : activeNav === 'history'
           ? 'Delivery History'
+          : activeNav === 'warehouses'
+          ? 'Connected Warehouses'
           : 'Saved Fleet'
       }
       pageSubtitle={
@@ -1372,7 +1384,116 @@ export default function SupplierDashboard() {
         </div>
       )}
 
-      {/* VIEW 5: DELIVERY HISTORY */}
+      {/* VIEW 5: CHALLANS & POs */}
+      {activeNav === 'challans' && (
+        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+          <div className="px-5 py-4 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-base font-semibold text-[#16161d]">
+                Open Dispatch Challans ({openChallans.length})
+              </h3>
+              <p className="text-xs text-[#6e6e7a] mt-0.5">
+                Pick any open PO / Challan to pre-fill your next dock booking
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const autoPo = `CH-${Math.floor(1000 + Math.random() * 9000)}`;
+                setForm((prev) => ({ ...prev, poNumber: autoPo }));
+                setActiveNav('book');
+              }}
+              className="btn-press min-h-9 px-4 py-1.5 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Generate New Challan
+            </button>
+          </div>
+          {openChallans.length === 0 ? (
+            <div className="p-10 text-center text-sm text-[#6e6e7a]">
+              All open challans have been scheduled. Generate a new one above.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#16161d]/[0.06]">
+              {openChallans.map((c) => (
+                <div
+                  key={c.poNumber}
+                  className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-[#f5f2ec]/40"
+                >
+                  <div>
+                    <p className="font-mono text-sm font-bold text-[#16161d]">
+                      {c.poNumber}
+                    </p>
+                    <p className="text-xs text-[#6e6e7a] mt-0.5">{c.label}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForm((prev) => ({ ...prev, poNumber: c.poNumber }));
+                      setActiveNav('book');
+                    }}
+                    className="btn-press px-4 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#16161d] hover:text-white border border-[#16161d]/10 text-xs font-semibold text-[#16161d] transition-colors"
+                  >
+                    Book with this PO →
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 7: CONNECTED WAREHOUSES DIRECTORY */}
+      {activeNav === 'warehouses' && (
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {warehouses.map((w) => {
+            const isSelected = w._id === warehouseId;
+            return (
+              <div
+                key={w._id}
+                className={`bg-white/85 backdrop-blur-md rounded-[28px] p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)] ring-1 ${
+                  isSelected ? 'ring-[#8a3f14]/40' : 'ring-white/95'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="font-mono text-[11px] font-bold text-[#8a3f14]">
+                      {w.code}
+                    </span>
+                    <h3 className="font-display text-lg font-semibold text-[#16161d] mt-0.5">
+                      {w.name}
+                    </h3>
+                    <p className="text-xs text-[#4f4f5c] mt-1">{w.address}</p>
+                  </div>
+                  {isSelected && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#fdf4ec] border border-[#f0d2bd] text-[10px] font-semibold text-[#8a3f14]">
+                      Selected
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#16161d]/[0.07]">
+                  <span className="font-mono text-xs text-[#6e6e7a]">
+                    Hours: {w.operatingHours?.startHour ?? 6}:00–
+                    {w.operatingHours?.endHour ?? 22}:00 IST
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWarehouseId(w._id);
+                      setActiveNav('book');
+                    }}
+                    className="btn-press px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium"
+                  >
+                    Book at this Hub →
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* VIEW 6: DELIVERY HISTORY */}
       {activeNav === 'history' && (
         <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
           <div className="px-4 sm:px-6 py-4 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-3">
