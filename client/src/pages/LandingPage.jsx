@@ -274,8 +274,8 @@ const PHOTOS = {
   },
   supervisor: {
     name: 'Dock Operations',
-    src: '/img/dockgate/supervisor.jpg',
-    alt: 'Dock supervisor reviewing live loading bay availability on a tablet',
+    src: '/img/dockgate/bays.jpg',
+    alt: 'Freight trucks lined up across modern warehouse loading bays',
   },
   supplier: {
     name: 'Inbound Fleet',

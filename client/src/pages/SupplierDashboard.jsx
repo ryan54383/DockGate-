@@ -746,7 +746,7 @@ export default function SupplierDashboard() {
                           setSelectedDockType(truck.dockType);
                           setSelectedBayId('');
                         }}
-                        className={`card-interactive btn-press rounded-[20px] overflow-hidden border text-left transition-all disabled:opacity-55 disabled:cursor-not-allowed ${
+                        className={`card-interactive btn-press h-full flex flex-col justify-between rounded-[20px] overflow-hidden border text-left transition-all disabled:opacity-55 disabled:cursor-not-allowed ${
                           selected
                             ? 'border-[#16161d] ring-2 ring-[#16161d]/20 bg-white shadow-md'
                             : 'border-[#16161d]/[0.08] bg-[#f5f2ec]/70 hover:bg-white'
@@ -1756,7 +1756,7 @@ export default function SupplierDashboard() {
                         '--spotlight-card-surface': 'rgba(255, 255, 255, 0.88)',
                         '--spotlight-card-shadow': '0 20px 40px -30px rgba(40, 28, 16, 0.28)',
                       }}
-                      className="backdrop-blur-md ring-1 ring-white/95 !rounded-[24px] !p-5 flex flex-col justify-between gap-4"
+                      className="h-full backdrop-blur-md ring-1 ring-white/95 !rounded-[24px] !p-5 flex flex-col justify-between gap-4"
                     >
                       <div className="space-y-4">
                         {/* Top Row: Plate + Type Badge + Delete */}
