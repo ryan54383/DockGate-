@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import BrandMark from './BrandMark.jsx';
 import { isOfflinePreview } from '../lib/api.js';
 import ProfilePage from '../pages/ProfilePage.jsx';
 import SettingsPage from '../pages/SettingsPage.jsx';
@@ -27,27 +28,7 @@ const ROLE_PILL = {
   },
 };
 
-function BrandMark() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="26"
-      height="26"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <rect width="24" height="24" rx="6" fill="#16161d" />
-      <path
-        d="M7 16.5V7.5H12.2C14.8 7.5 16.8 9.5 16.8 12C16.8 14.5 14.8 16.5 12.2 16.5H7Z"
-        fill="none"
-        stroke="#f5f2ec"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <circle cx="17.2" cy="7.5" r="1.9" fill="#e8862a" />
-    </svg>
-  );
-}
+
 
 function getInitials(name = '') {
   return (
@@ -104,7 +85,7 @@ export default function AppShellLayout({
           }}
           className="flex items-center gap-2.5 text-left"
         >
-          <BrandMark />
+          <BrandMark size={26} />
           <div>
             <h1 className="font-display text-[15px] font-bold tracking-tight text-[#16161d] leading-none">
               DockGate
@@ -353,7 +334,7 @@ export default function AppShellLayout({
               >
                 <Menu className="w-5 h-5" aria-hidden="true" />
               </button>
-              <BrandMark />
+              <BrandMark size={26} />
               <span className="font-display text-sm font-bold text-[#16161d]">
                 DockGate
               </span>

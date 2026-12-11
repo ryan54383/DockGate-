@@ -5,6 +5,7 @@
  * grounded interactive elements, and zero flying/overlapping scroll motion.
  */
 import { useCallback, useEffect, useId, useRef, useState, version } from 'react';
+import BrandMark from '../components/BrandMark.jsx';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -299,19 +300,7 @@ function Pic({ id, eager = false, alt }) {
 /* ─────────────────────────── icons ─────────────────────────── */
 
 function Logo() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-      <rect width="24" height="24" rx="6" fill="currentColor" />
-      <path
-        d="M7 16.5V7.5H12.2C14.8 7.5 16.8 9.5 16.8 12C16.8 14.5 14.8 16.5 12.2 16.5H7Z"
-        fill="none"
-        stroke="#f5f2ec"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <circle cx="17.2" cy="7.5" r="1.9" fill="#e8862a" />
-    </svg>
-  );
+  return <BrandMark size={24} />;
 }
 
 function Spark() {

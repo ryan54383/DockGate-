@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Navigation, Printer, Radio, Truck } from 'lucide-react';
+import BrandMark from '../components/BrandMark.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import WarehouseMap from '../components/WarehouseMap.jsx';
 import { api } from '../lib/api.js';
@@ -115,14 +116,7 @@ export default function DriverPassPage({ token }) {
         {/* Brand Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[8px] bg-[#16161d] text-[#f5f2ec] flex items-center justify-center">
-              <span
-                className="material-symbols-outlined text-[18px]"
-                aria-hidden="true"
-              >
-                warehouse
-              </span>
-            </div>
+            <BrandMark size={30} />
             <span className="font-display font-bold text-[#16161d] text-sm">
               DockGate Driver Pass
             </span>

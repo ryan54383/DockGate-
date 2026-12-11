@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import { ArrowLeft } from 'lucide-react';
+import BrandMark from '../components/BrandMark.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const AUTH_SCENES = {
@@ -43,21 +44,7 @@ const QUICK_SWITCH = [
   },
 ];
 
-function BrandMark() {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-      <rect width="24" height="24" rx="6" fill="#16161d" />
-      <path
-        d="M7 16.5V7.5H12.2C14.8 7.5 16.8 9.5 16.8 12C16.8 14.5 14.8 16.5 12.2 16.5H7Z"
-        fill="none"
-        stroke="#f5f2ec"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <circle cx="17.2" cy="7.5" r="1.9" fill="#e8862a" />
-    </svg>
-  );
-}
+
 
 export default function LoginPage({ initialMode = 'login', onBack, verifyOnly = false }) {
   const { user, login, googleLogin, completeGoogle, register, logout } = useAuth();
@@ -172,7 +159,7 @@ export default function LoginPage({ initialMode = 'login', onBack, verifyOnly = 
           {/* Top Bar inside Photo */}
           <div className="relative z-10 flex items-center justify-between gap-3">
             <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-white/80 backdrop-blur-md shadow-sm ring-1 ring-white/90">
-              <BrandMark />
+              <BrandMark size={24} />
               <span className="font-display text-sm font-bold tracking-tight text-[#16161d]">
                 DockGate
               </span>
