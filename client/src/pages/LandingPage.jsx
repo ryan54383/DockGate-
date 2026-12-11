@@ -511,7 +511,7 @@ function Hero({ onNavigateLogin }) {
       <div className="fd-dg-wrap fd-dg-hero-in">
         <div className="fd-dg-hero-copy">
           <p className="fd-dg-kicker fd-dg-in" style={{ '--d': '0ms' }}>
-            DockGate · Loading-bay &amp; gate-pass SaaS
+            Warehouse Dock Scheduling
           </p>
           <h1 className="fd-dg-h1">
             <BlurText
@@ -568,7 +568,7 @@ function Hero({ onNavigateLogin }) {
               Sign in to workspace →
             </button>
             <span className="fd-dg-fine">
-              Free for 1 warehouse · Zero-login driver pass
+              Free for 1 warehouse · No driver app needed
             </span>
           </div>
         </div>
@@ -662,12 +662,12 @@ const ROLES = [
     label: 'Supplier',
     kicker: '01 · Carrier & Supplier Portal',
     title: 'Book an open bay in 15 seconds.',
-    body: 'Pick a destination warehouse, tap an open 1-hour slot on the live grid, select your saved truck, and send the zero-login 4-digit Driver Pass link right away.',
+    body: 'Pick a truck, choose an open 1-hour slot, and confirm. DockGate assigns the bay and sends the 4-digit PIN straight to the driver.',
     photo: 'supplier',
     pill: 'Instant Pass · PIN 6194',
     bullets: [
-      'Real-time 1-hour slot grid with bay auto-assignment',
-      'Zero-login Driver Pass link with Google Maps directions',
+      'Live 1-hour slot grid with automatic bay assignment',
+      'Shareable driver pass with bay number and Maps directions',
       '1-click truck swap or cancellation before arrival',
     ],
   },
@@ -676,13 +676,13 @@ const ROLES = [
     label: 'Gate Guard',
     kicker: '02 · Main Gate Security',
     title: 'Match the 4-digit PIN. Open the gate.',
-    body: 'Security booths see only today’s approved and at-dock trucks—never PO numbers, challans, or supplier lists. One tap checks a vehicle in and directs it to its bay.',
+    body: 'Guards only see today’s scheduled and docked trucks. PO numbers, challans, and supplier details stay hidden. One tap checks a vehicle in and directs it to its bay.',
     photo: 'gate',
-    pill: 'Strict Privacy · Zero PO Data',
+    pill: 'Gate View · PIN & Plate Only',
     bullets: [
       'Instant 4-digit PIN or plate verification on one screen',
-      'Database-enforced isolation from commercial paperwork',
-      'One-tap check-in and check-out with server timestamps',
+      'Commercial paperwork and POs stay hidden at the gate',
+      'One-tap check-in and check-out with automatic time logs',
     ],
   },
   {
@@ -690,13 +690,13 @@ const ROLES = [
     label: 'Dock Supervisor',
     kicker: '03 · Warehouse Command Board',
     title: 'Run one hub or a fleet of twenty.',
-    body: 'Monitor live bays on an interactive yard map, pause a damaged bay while upcoming trucks automatically move to open bays, and audit every check-in permanently.',
+    body: 'Monitor live bays on an interactive yard map, pause a damaged bay while upcoming trucks automatically move to open bays, and keep a complete record of every check-in.',
     photo: 'supervisor',
     pill: '8 Bays Live · Auto-Reassign',
     bullets: [
       'Multi-warehouse switcher + shareable booking links',
       '1-click bay maintenance pause with automatic truck moves',
-      'Append-only gate activity log & daily CSV export',
+      'Permanent gate log with daily CSV export',
     ],
   },
 ];
@@ -798,7 +798,7 @@ function Stats() {
     { to: 6, dec: 0, suf: ' min', label: 'median gate check-in with 4-digit PIN' },
     { to: 38.5, dec: 1, suf: 'm', label: 'average unloading dwell time per bay' },
     { to: 88, dec: 0, suf: '%', label: 'on-time bay arrivals across hubs' },
-    { to: 0, dec: 0, suf: '', label: 'double-booked slots allowed by design' },
+    { to: 0, dec: 0, suf: '', label: 'double-booked bays' },
   ];
   return (
     <section className="fd-dg-stats" id="numbers" aria-label="DockGate in numbers">
@@ -851,7 +851,7 @@ const PLANS = [
       'Live GPS approach map & ETAs',
       'Auto-reassign on bay maintenance',
       '30-min auto no-show slot release',
-      'Append-only gate log + CSV export',
+      'Permanent gate log + CSV export',
     ],
     cta: 'Start 14-day trial',
     hot: true,
@@ -865,7 +865,7 @@ const PLANS = [
       'Unlimited warehouses & guard booths',
       'Custom operating shifts & quotas',
       'Dedicated onboarding & API access',
-      'SSO & immutable compliance logs',
+      'SSO & tamper-proof audit logs',
       'Priority support',
     ],
     cta: 'Get started',
@@ -968,15 +968,15 @@ function Pricing({ onNavigateLogin }) {
 const FAQ = [
   [
     'Do truck drivers need to install an app or create an account?',
-    'No. Every confirmed booking generates a zero-login Driver Pass link with the 4-digit Gate PIN, assigned bay, Google Maps directions, and optional 1-tap GPS sharing.',
+    'No. Each confirmed booking creates a simple pass link with the 4-digit PIN, bay number, Google Maps directions, and optional 1-tap GPS sharing.',
   ],
   [
     'Can two suppliers ever double-book the same loading bay?',
-    'Never. DockGate enforces a compound unique database lock on every active bay and 1-hour slot, so double-bookings are impossible even under heavy traffic.',
+    'No. Once a bay is booked for an hour, it locks immediately so no other supplier can reserve that same slot.',
   ],
   [
     'What can Gate Guards see at the security booth?',
-    'Strict role isolation is enforced at the database query level: Gate Guards only see today’s approved and at-dock trucks—never PO numbers, challans, or supplier lists.',
+    'Gate guards only see today’s scheduled and docked trucks, plus their PIN and bay number. POs, challans, and supplier details stay hidden.',
   ],
   [
     'What happens if a bay breaks down mid-shift?',
@@ -1019,10 +1019,10 @@ function Cta({ onNavigateLogin }) {
       <div className="fd-dg-wrap">
         <div className="fd-dg-cta-card" data-reveal="">
           <div className="fd-dg-cta-copy">
-            <h2 className="fd-dg-cta-h">Your calmest shift starts today.</h2>
+            <h2 className="fd-dg-cta-h">Run your loading bays on time.</h2>
             <p className="fd-dg-p">
-              Try the live workspace as a Supplier, Gate Guard, or Dock
-              Supervisor—no setup required.
+              Sign in as a Supplier, Gate Guard, or Dock Supervisor to get
+              started.
             </p>
             <div className="fd-dg-cta-btns">
               <button
@@ -1066,8 +1066,7 @@ function Footer({ onNavigateLogin }) {
               <span>DockGate</span>
             </a>
             <p className="fd-dg-foot-p">
-              Warehouse loading-bay scheduling &amp; 4-digit gate passes built
-              for modern supply chains.
+              Loading-bay scheduling and 4-digit gate passes for warehouses.
             </p>
           </div>
           {cols.map(([h, items]) => (
@@ -1094,7 +1093,7 @@ function Footer({ onNavigateLogin }) {
         </div>
         <div className="fd-dg-foot-bot">
           <span>© 2026 DockGate Operations</span>
-          <span>Strict role isolation · Append-only gate audit trail.</span>
+          <span>Role-based access · Complete gate history.</span>
         </div>
       </div>
     </footer>
