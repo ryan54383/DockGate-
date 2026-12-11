@@ -50,7 +50,7 @@ const DISPATCH_FLEET = [
     vehicleType: '20ft Container',
     label: 'Standard 20ft',
     plateNumber: 'KA-01-HG-4421',
-    image: '/img/dockgate/supplier.jpg',
+    image: '/img/dockgate/standard.jpg',
     accent: 'from-amber-500/20 to-orange-500/10',
     drivers: [
       { name: 'Rajesh Kumar', phone: '+91-9876543210' },
@@ -63,7 +63,7 @@ const DISPATCH_FLEET = [
     vehicleType: 'Refrigerated',
     label: 'Cold / Reefer',
     plateNumber: 'MH-12-TR-9088',
-    image: '/img/dockgate/bays.jpg',
+    image: '/img/dockgate/reefer.jpg',
     accent: 'from-sky-500/20 to-cyan-500/10',
     drivers: [
       { name: 'Vikram Singh', phone: '+91-9811122233' },
@@ -76,7 +76,7 @@ const DISPATCH_FLEET = [
     vehicleType: 'Flatbed',
     label: 'Flatbed Trailer',
     plateNumber: 'TN-09-FL-3310',
-    image: '/img/dockgate/gate.jpg',
+    image: '/img/dockgate/flatbed.jpg',
     accent: 'from-emerald-500/20 to-teal-500/10',
     drivers: [
       { name: 'Arjun Patel', phone: '+91-9822011223' },
@@ -89,7 +89,7 @@ const DISPATCH_FLEET = [
     vehicleType: 'Hazmat Tanker',
     label: 'Hazmat Tanker',
     plateNumber: 'GJ-03-HZ-7740',
-    image: '/img/dockgate/yard.jpg',
+    image: '/img/dockgate/hazmat.jpg',
     accent: 'from-rose-500/20 to-amber-500/10',
     drivers: [
       { name: 'Deepak Verma', phone: '+91-9845099812' },
