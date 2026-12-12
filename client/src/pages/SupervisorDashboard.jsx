@@ -806,10 +806,10 @@ export default function SupervisorDashboard() {
           )}
 
           {/* Main 2-Column Split: Left (Loading Bays) | Right (Live Yard Map) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
-            <div className="xl:col-span-7 min-w-0 flex flex-col">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-7 min-w-0">
               {/* 8-Bay Status Board */}
-              <section className="flex-1 bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+              <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="font-display text-base font-bold text-[#16161d]">
