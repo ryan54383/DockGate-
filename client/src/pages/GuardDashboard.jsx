@@ -18,7 +18,6 @@ import AppShellLayout from '../components/AppShellLayout.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import WarehouseMap from '../components/WarehouseMap.jsx';
 import CountUp from '../components/reactbits/CountUp/CountUp.jsx';
-import SpotlightCard from '../components/reactbits/SpotlightCard/SpotlightCard.jsx';
 import { api } from '../lib/api.js';
 import {
   formatLocalDateTime,
@@ -648,35 +647,22 @@ export default function GuardDashboard() {
             {bayOccupancy.map((b) => {
               const isClosed = b.status !== 'ACTIVE';
               return (
-                <SpotlightCard
+                <div
                   key={b.code}
-                  theme="light"
-                  spotlightColor={isClosed ? '#c2410c' : '#8a3f14'}
-                  intensity={0.09}
-                  spotlightSize={190}
-                  borderGlow={0.3}
-                  style={{
-                    '--spotlight-card-surface': isClosed
-                      ? '#fff7ed'
-                      : b.docked
-                      ? '#ffffff'
-                      : 'rgba(245, 242, 236, 0.78)',
-                    '--spotlight-card-shadow': '0 10px 24px -18px rgba(22, 22, 29, 0.16)',
-                  }}
-                  className={`!rounded-[20px] !p-4 border space-y-2 ${
+                  className={`rounded-[20px] border p-4 flex flex-col justify-between gap-3 transition-colors ${
                     isClosed
-                      ? 'border-[#fed7aa]'
+                      ? 'bg-[#fff7ed] border-[#fed7aa]'
                       : b.docked
-                      ? 'border-[#16161d]/20'
-                      : 'border-[#16161d]/[0.08]'
+                      ? 'bg-white border-[#16161d]/20 shadow-xs'
+                      : 'bg-[#f5f2ec]/75 border-[#16161d]/[0.08]'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-sm font-bold text-[#16161d]">
                       {b.code}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
                         isClosed
                           ? 'bg-[#c2410c] text-white'
                           : b.docked
@@ -688,11 +674,11 @@ export default function GuardDashboard() {
                     </span>
                   </div>
                   {isClosed ? (
-                    <p className="text-[11px] text-[#9a3412] pt-1">
+                    <p className="text-xs text-[#9a3412]">
                       Closed by supervisor
                     </p>
                   ) : b.docked ? (
-                    <div className="pt-1">
+                    <div>
                       <p className="font-mono text-xs font-bold text-[#16161d]">
                         {b.docked.plateNumber}
                       </p>
@@ -701,15 +687,15 @@ export default function GuardDashboard() {
                       </p>
                     </div>
                   ) : b.next ? (
-                    <p className="text-[11px] text-[#8a3f14] pt-1 truncate">
+                    <p className="text-xs font-medium text-[#8a3f14] truncate">
                       Next: {b.next.plateNumber}
                     </p>
                   ) : (
-                    <p className="text-[11px] text-[#6e6e7a] pt-1">
+                    <p className="text-xs text-[#6e6e7a]">
                       Clear for incoming traffic
                     </p>
                   )}
-                </SpotlightCard>
+                </div>
               );
             })}
           </div>
