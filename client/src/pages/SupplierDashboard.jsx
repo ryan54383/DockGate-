@@ -755,40 +755,41 @@ export default function SupplierDashboard() {
                       >
                         <GlareHover
                           width="100%"
-                          height="auto"
+                          height="148px"
                           borderRadius="0px"
                           glareColor="#ffffff"
-                          glareOpacity={0.3}
+                          glareOpacity={0.28}
                           glareAngle={-35}
                           glareSize={36}
                           transitionDuration={600}
-                          className="relative h-28 sm:h-32 w-full overflow-hidden bg-[#eae6de] border-0"
+                          className="relative w-full h-[148px] overflow-hidden bg-[#eae6de] border-0 shrink-0"
                         >
                           <img
                             src={truck.image}
                             alt={truck.label}
-                            className="w-full h-full object-cover object-center"
+                            className="w-full h-[148px] object-cover object-center block"
                           />
-                          <div
-                            className={`absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent`}
-                          />
-                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/90 text-[#16161d] text-[10px] font-bold">
-                            {truck.label}
-                          </span>
-                          <span
-                            className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              busyAll
-                                ? 'bg-[#dc2626] text-white'
-                                : 'bg-[#16a34a] text-white'
-                            }`}
-                          >
-                            {truck.availableCount}/2 ready
-                          </span>
-                          <span className="absolute bottom-2 left-2.5 font-mono text-xs font-bold text-white">
-                            {truck.plateNumber}
-                          </span>
                         </GlareHover>
-                        <div className="p-3 space-y-1.5">
+                        <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[#16161d] truncate">
+                                {truck.label}
+                              </div>
+                              <div className="font-mono text-[11px] font-semibold text-[#6e6e7a] truncate">
+                                {truck.plateNumber}
+                              </div>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                busyAll
+                                  ? 'bg-[#FEF2F2] text-[#991B1B]'
+                                  : 'bg-[#ECFDF5] text-[#15803d]'
+                              }`}
+                            >
+                              {truck.availableCount}/2 ready
+                            </span>
+                          </div>
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="text-[#6e6e7a] font-medium">
                               {busyAll ? 'Status' : 'Next Driver'}
