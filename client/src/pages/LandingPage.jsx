@@ -473,9 +473,9 @@ function Nav({ onNavigateLogin }) {
 const ORDER = ['bays', 'gate', 'yard'];
 
 const HUB_SLIDES = [
-  { label: 'Northgate Hub', bay: 'BAY-04', pin: '6194', dot: '#16a34a', prompt: 'Northgate Hub · 2:00 PM · Standard 20ft' },
-  { label: 'Main Gatehouse', bay: 'BAY-02', pin: '4821', dot: '#e8862a', prompt: 'Westgate Cold Hub · 3:00 PM · Reefer' },
-  { label: 'Chakan Yard', bay: 'BAY-07', pin: '7730', dot: '#2563eb', prompt: 'Chakan Logistics · 4:00 PM · Flatbed' },
+  { label: 'Northgate Hub', bay: 'BAY-04', slot: '2:00 PM', dot: '#16a34a', prompt: 'Northgate Hub · 2:00 PM · Standard 20ft' },
+  { label: 'Main Gatehouse', bay: 'BAY-02', slot: '3:00 PM', dot: '#e8862a', prompt: 'Westgate Cold Hub · 3:00 PM · Reefer' },
+  { label: 'Chakan Yard', bay: 'BAY-07', slot: '4:00 PM', dot: '#2563eb', prompt: 'Chakan Logistics · 4:00 PM · Flatbed' },
 ];
 
 function Hero({ onNavigateLogin }) {
@@ -608,8 +608,8 @@ function Hero({ onNavigateLogin }) {
               </span>
               <span className="fd-dg-chip-sep" aria-hidden="true" />
               <span className="fd-dg-chip-label">
-                <span>Gate PIN</span>
-                <b>{slide.pin}</b>
+                <span>Slot</span>
+                <b>{slide.slot}</b>
               </span>
             </Glass>
           </div>
@@ -664,7 +664,7 @@ const ROLES = [
     title: 'Book an open bay in 15 seconds.',
     body: 'Pick a truck, choose an open 1-hour slot, and confirm. DockGate assigns the bay and sends the 4-digit PIN straight to the driver.',
     photo: 'supplier',
-    pill: 'Instant Pass · PIN 6194',
+    pill: 'Instant Pass · Verified',
     bullets: [
       'Live 1-hour slot grid with automatic bay assignment',
       'Shareable driver pass with bay number and Maps directions',
