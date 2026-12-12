@@ -264,6 +264,7 @@ export async function createSupplierBooking({
         );
       }
 
+      await booking.populate('bayId', 'bayCode name dockType');
       return booking;
     } catch (err) {
       if (err?.code === 11000 && candidateBays.length > 1) {

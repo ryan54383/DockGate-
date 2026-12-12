@@ -255,13 +255,24 @@ export default function SupplierDashboard() {
     }
   }
 
+  function resolveBayCode(b) {
+    if (b?.bayId?.bayCode) return b.bayId.bayCode;
+    if (b?.bayCode) return b.bayCode;
+    const rawId = typeof b?.bayId === 'string' ? b.bayId : b?.bayId?._id;
+    if (rawId && slotGrid?.bays?.length) {
+      const found = slotGrid.bays.find((x) => x.bay._id === rawId);
+      if (found?.bay?.bayCode) return found.bay.bayCode;
+    }
+    return 'Assigned Bay';
+  }
+
   function buildPassText(b) {
     const passUrl = b.driverToken
       ? `${window.location.origin}/pass/${b.driverToken}`
       : '';
-    return `DockGate Pass | PIN: ${b.gatePassCode || '—'} | Bay: ${
-      b.bayId?.bayCode || '—'
-    } | Time: ${formatLocalDate(b.slotStart)} ${formatLocalHourWindow(
+    return `DockGate Pass | PIN: ${b.gatePassCode || '—'} | Bay: ${resolveBayCode(
+      b
+    )} | Time: ${formatLocalDate(b.slotStart)} ${formatLocalHourWindow(
       b.slotStart,
       b.slotEnd
     )} | Plate: ${b.plateNumber}${passUrl ? ` | Driver Link: ${passUrl}` : ''}`;
