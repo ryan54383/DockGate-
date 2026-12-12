@@ -34,6 +34,9 @@ function escapeHtml(val = '') {
     .replace(/>/g, '&gt;');
 }
 
+// Shared module-level cache so OSRM road routes persist across re-renders & view switches
+const SHARED_ROUTE_CACHE = new Map();
+
 export default function WarehouseMap({
   warehouse,
   trucks = [],
@@ -46,16 +49,15 @@ export default function WarehouseMap({
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const markersRef = useRef(new Map());
-  const routeCacheRef = useRef(new Map());
   const fittedRef = useRef(false);
   const [stepTick, setStepTick] = useState(0);
   const [routeVersion, setRouteVersion] = useState(0);
 
   const center = warehouse?.location || { lat: 19.2813, lng: 73.0483 };
 
-  // Fetch real driving road routes from OSRM (cached per truck origin -> warehouse)
+  // Fetch real driving road routes from OSRM (cached globally per origin -> warehouse)
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
     const approaching = trucks.filter(
       (t) =>
         t.status !== 'CHECKED_IN' &&
@@ -65,36 +67,45 @@ export default function WarehouseMap({
 
     approaching.forEach((t) => {
       const key = `${t._id}:${t.tracking.lat.toFixed(4)},${t.tracking.lng.toFixed(4)}->${center.lat.toFixed(4)},${center.lng.toFixed(4)}`;
-      if (routeCacheRef.current.has(key)) return;
-      routeCacheRef.current.set(key, { status: 'loading', coords: null });
+      const existing = SHARED_ROUTE_CACHE.get(key);
+      if (existing?.status === 'ready') return;
+      if (existing?.status === 'loading') {
+        existing.promise?.finally(() => {
+          if (active) setRouteVersion((v) => v + 1);
+        });
+        return;
+      }
 
       const url = `https://router.project-osrm.org/route/v1/driving/${t.tracking.lng},${t.tracking.lat};${center.lng},${center.lat}?overview=full&geometries=geojson`;
-      fetch(url)
+      const promise = fetch(url)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (cancelled) return;
           const route = data?.routes?.[0];
           const rawCoords = route?.geometry?.coordinates;
           if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
             const latLngs = rawCoords.map(([lng, lat]) => [lat, lng]);
-            routeCacheRef.current.set(key, {
+            SHARED_ROUTE_CACHE.set(key, {
               status: 'ready',
               coords: latLngs,
               distanceKm: route.distance / 1000,
               durationMin: Math.max(1, Math.round(route.duration / 60)),
             });
-            setRouteVersion((v) => v + 1);
           } else {
-            routeCacheRef.current.set(key, { status: 'fallback', coords: null });
+            SHARED_ROUTE_CACHE.delete(key);
           }
         })
         .catch(() => {
-          routeCacheRef.current.set(key, { status: 'fallback', coords: null });
+          SHARED_ROUTE_CACHE.delete(key);
+        })
+        .finally(() => {
+          if (active) setRouteVersion((v) => v + 1);
         });
+
+      SHARED_ROUTE_CACHE.set(key, { status: 'loading', coords: null, promise });
     });
 
     return () => {
-      cancelled = true;
+      active = false;
     };
   }, [trucks, center.lat, center.lng]);
 
@@ -114,7 +125,7 @@ export default function WarehouseMap({
         const atDock = t.status === 'CHECKED_IN';
         const isLiveGps = Boolean(t.tracking?.isSharing);
         const key = `${t._id}:${t.tracking.lat.toFixed(4)},${t.tracking.lng.toFixed(4)}->${center.lat.toFixed(4)},${center.lng.toFixed(4)}`;
-        const cached = routeCacheRef.current.get(key);
+        const cached = SHARED_ROUTE_CACHE.get(key);
         const roadCoords = cached?.status === 'ready' ? cached.coords : null;
 
         let lat = t.tracking.lat;
@@ -217,31 +228,22 @@ export default function WarehouseMap({
       const pos = [t.displayLat, t.displayLng];
       boundsPoints.push(pos);
 
-      if (!atDock) {
-        if (t.remainingRoute && t.remainingRoute.length >= 2) {
-          // Real driving road route (white casing + solid burnt-sienna road line)
-          L.polyline(t.remainingRoute, {
-            color: '#ffffff',
-            weight: 6.5,
-            opacity: 0.9,
-            lineCap: 'round',
-            lineJoin: 'round',
-          }).addTo(layer);
-          L.polyline(t.remainingRoute, {
-            color: '#8a3f14',
-            weight: 3.5,
-            opacity: 0.95,
-            lineCap: 'round',
-            lineJoin: 'round',
-          }).addTo(layer);
-        } else {
-          L.polyline([pos, [center.lat, center.lng]], {
-            color: '#8a3f14',
-            weight: 2.5,
-            opacity: 0.65,
-            dashArray: '6, 8',
-          }).addTo(layer);
-        }
+      if (!atDock && t.remainingRoute && t.remainingRoute.length >= 2) {
+        // Real driving road route (white casing + solid burnt-sienna road line)
+        L.polyline(t.remainingRoute, {
+          color: '#ffffff',
+          weight: 6.5,
+          opacity: 0.9,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(layer);
+        L.polyline(t.remainingRoute, {
+          color: '#8a3f14',
+          weight: 3.5,
+          opacity: 0.95,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(layer);
       }
 
       const marker = L.marker(pos, {
