@@ -2,7 +2,7 @@
 
 # DockGate
 
-### Warehouse Loading-Bay Scheduling, Live Road Tracking & 4-Digit Gate-Pass Platform
+### Warehouse loading-bay scheduling, live road tracking & 4-digit gate-pass platform
 
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=16161d)](https://react.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-Express-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
@@ -11,26 +11,42 @@
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-16161D?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
 [![Render](https://img.shields.io/badge/API-Render-46E3B7?style=for-the-badge&logo=render&logoColor=16161d)](https://render.com/)
 
-**Zero paper gate registers. Zero double-booked bays. Strict role isolation from booking to checkout.**
+**No paper gate registers. No double-booked bays. Strict role isolation from booking to checkout.**
 
-[Architecture](#system-architecture) · [Workflow](#end-to-end-dispatch--gate-flow) · [Database Schema](#mongodb-data-model) · [API Reference](#rest-api-reference) · [Local Setup](#local-development-setup)
+[Overview](#overview) · [Features](#features-by-role) · [Architecture](#system-architecture) · [Workflow](#end-to-end-dispatch--gate-flow) · [Data Model](#mongodb-data-model) · [API](#rest-api-reference) · [Setup](#local-development-setup) · [Deploy](#cloud-deployment)
 
 </div>
 
+<!--
+TODO before publishing:
+  1. Add a live demo link here, e.g. **[Live demo →](https://your-app.vercel.app)**
+  2. Add 2–3 screenshots or a short GIF (Supplier booking, Guard check-in, Supervisor board) under /docs and embed them here.
+  3. Add a LICENSE file and a License section at the bottom.
+-->
+
 ---
 
-## Why DockGate?
+## Overview
 
-Traditional warehouses rely on phone calls and paper gatebooks—causing hours of gate congestion, detention fines, accidental double-bookings, and commercial PO data leaking to security booths.
+Warehouses that run on phone calls and paper gatebooks end up with gate congestion, detention fines, accidental double-bookings, and commercial data (POs, challans) visible to security booths.
 
-**DockGate** unifies warehouse dock operations into **three strictly decoupled workspaces** backed by a single live MongoDB schedule, plus **zero-login Driver Pass** links for truck drivers.
+**DockGate** replaces that with three strictly separated workspaces on top of one live MongoDB schedule, plus a **zero-login Driver Pass** link for truck drivers.
 
-| Role | What They Do | Built-In Guardrails |
+- **Suppliers** book a bay in three steps and get a 4-digit PIN.
+- **Guards** verify the PIN at the gate and check trucks in and out, without ever seeing PO or commercial data.
+- **Supervisors** see the whole yard live, manage bays, and review analytics and the audit log.
+- **Drivers** open a link on any phone. No account, no app.
+
+---
+
+## Features by role
+
+| Role | What they do | Built-in guardrails |
 | :--- | :--- | :--- |
-| **Supplier / Carrier** | 3-step truck booking (Select Truck → Pick Time → Confirm), Saved Fleet CRUD, Live Road Tracking, Delivery History + CSV export | Each truck auto-rotates 2 drivers (`On Trip` until checkout); max 2/hr & 8/day anti-hoarding quota |
-| **Gate Security Guard** | Instant 4-digit PIN / plate verification, 1-tap Check-In & Check-Out, Walk-In Entry, Bay Status, Late/Overstay alerts, Shift Report | **Database-level privacy projection**: POs, challans & supplier commercial details never leave MongoDB |
-| **Dock Supervisor** | Live Schedule Board, inline Bay Open/Closed + custom bay hours, Capacity by Truck Type, 4 Recharts Analytics graphs, 7-column Gate Log + CSV | Closing a bay **automatically reassigns** upcoming trucks to open matching bays and logs every move |
-| **Truck Driver** | Opens `/pass/:token` on any mobile browser—sees 4-digit PIN, assigned bay, Google Maps navigation & optional 1-tap GPS | **Zero login / zero app install** required |
+| **Supplier / Carrier** | 3-step booking (Select Truck → Pick Time → Confirm), saved-fleet CRUD, live road tracking, delivery history with CSV export | Each truck rotates between 2 drivers (marked `On Trip` until checkout); anti-hoarding quota of max 2 bookings/hour and 8/day |
+| **Gate Security Guard** | 4-digit PIN or plate verification, one-tap check-in/check-out, walk-in entry, bay status, late/overstay alerts, shift report | **Database-level privacy projection**: POs, challans and supplier commercial details never leave MongoDB |
+| **Dock Supervisor** | Live schedule board, inline bay open/closed and custom bay hours, capacity by truck type, 4 analytics charts, 7-column gate log with CSV export | Closing a bay **auto-reassigns** upcoming trucks to open, matching bays and logs every move |
+| **Truck Driver** | Opens `/pass/:token` on a mobile browser to see the PIN, assigned bay, Google Maps navigation and optional one-tap GPS sharing | **No login, no install** |
 
 ---
 
@@ -38,23 +54,23 @@ Traditional warehouses rely on phone calls and paper gatebooks—causing hours o
 
 ```mermaid
 flowchart LR
-  subgraph Client["Client Layer (Vercel)"]
-    UI["React 18 + Vite + Tailwind\nSupplier · Guard · Supervisor · Driver Pass"]
-    Map["Leaflet + OpenStreetMap\n+ OSRM Road Routing"]
-    Charts["Recharts Analytics\n+ React Bits Motion"]
+  subgraph Client["Client (Vercel)"]
+    UI["React 18 + Vite + Tailwind<br/>Supplier · Guard · Supervisor · Driver Pass"]
+    Map["Leaflet + OpenStreetMap<br/>+ OSRM road routing"]
+    Charts["Recharts analytics<br/>+ React Bits motion"]
   end
 
-  subgraph Proxy["Edge Rewrite"]
-    V["vercel.json\n/api/* -> Render"]
+  subgraph Proxy["Edge rewrite"]
+    V["vercel.json<br/>/api/* → Render"]
   end
 
   subgraph API["Backend API (Render · Node.js + Express)"]
-    MW["Helmet · CORS · Rate Limit\nJWT / Google OAuth · RBAC · Zod"]
-    SVC["Services Layer\nbookingService · keystoneBootstrap"]
+    MW["Helmet · CORS · Rate limit<br/>JWT / Google OAuth · RBAC · Zod"]
+    SVC["Services<br/>bookingService · keystoneBootstrap"]
   end
 
-  subgraph DB["Cloud Database"]
-    Atlas[("MongoDB Atlas\n6 Collections + Partial Unique Indexes")]
+  subgraph DB["Database"]
+    Atlas[("MongoDB Atlas<br/>6 collections + partial unique indexes")]
   end
 
   UI --> V --> MW --> SVC --> Atlas
@@ -74,20 +90,20 @@ sequenceDiagram
   actor Guard as Gate Guard
   actor Supervisor
 
-  Supplier->>API: POST /api/bookings (Truck + 1-hr Slot)
-  API->>API: Atomic bay lock + generate 4-digit PIN & Driver Token
-  API-->>Supplier: Confirmed Bay + 4-digit PIN + Live OSRM Road Route
-  API-->>Guard: Vehicle appears in Today's Gate Queue (PO stripped)
-  API-->>Supervisor: Live Yard Map + Schedule Board updated
+  Supplier->>API: POST /api/bookings (truck + 1-hr slot)
+  API->>API: Atomic bay lock, generate 4-digit PIN & driver token
+  API-->>Supplier: Confirmed bay + PIN + live OSRM road route
+  API-->>Guard: Vehicle appears in today's gate queue (PO stripped)
+  API-->>Supervisor: Live yard map + schedule board updated
 
-  Guard->>API: POST /api/guard/bookings/:id/check-in (Verify PIN)
-  API->>API: Status -> CHECKED_IN + log GateEvent + snap pin to dock
-  API-->>Supervisor: Bay flips to "Occupied" + green dock marker
+  Guard->>API: POST /api/guard/bookings/:id/check-in (verify PIN)
+  API->>API: Status → CHECKED_IN, log GateEvent, snap pin to dock
+  API-->>Supervisor: Bay flips to "Occupied"
 
   Guard->>API: POST /api/guard/bookings/:id/check-out
-  API->>API: Status -> COMPLETED + compute dwell time + release driver
-  API-->>Supplier: Driver returns to "Ready" + added to Delivery History
-  API-->>Supervisor: Analytics graphs & Gate Log updated
+  API->>API: Status → COMPLETED, compute dwell time, release driver
+  API-->>Supplier: Driver back to "Ready", booking added to history
+  API-->>Supervisor: Analytics and gate log updated
 ```
 
 ---
@@ -127,6 +143,11 @@ erDiagram
     object operatingHours
     number maxWeightKg
   }
+  TRUCK {
+    ObjectId _id
+    string plateNumber
+    string truckType
+  }
   BOOKING {
     ObjectId _id
     date slotStart
@@ -146,67 +167,69 @@ erDiagram
   }
 ```
 
-### Database Integrity Guarantees
-- **No Double-Booking**: Partial unique compound index on `(bayId, slotStart)` for all active bookings prevents collisions even under concurrent requests.
-- **Unique Staff Credentials**: Partial unique index on `User.staffId` ensures each Supervisor (`SUP01–SUP02`) and Guard (`GRD01–GRD20`) ID can only be claimed by one Google/registered account.
-- **Per-Tab Multi-User Sessions**: JWT tokens are stored in `sessionStorage`, allowing Supplier, Guard, and Supervisor dashboards to run side-by-side in separate tabs on the same browser and auto-logging out on tab/browser close.
+### Integrity & session guarantees
+
+- **No double-booking:** a partial unique compound index on `(bayId, slotStart)` across active bookings prevents collisions even under concurrent requests.
+- **Unique staff credentials:** a partial unique index on `User.staffId` means each Supervisor (`SUP01–SUP02`) and Guard (`GRD01–GRD20`) ID can be claimed by only one account.
+- **Per-tab sessions:** JWTs live in `sessionStorage`, so Supplier, Guard and Supervisor dashboards can run side by side in separate tabs, and each session ends when its tab closes.
 
 ---
 
 ## Tech Stack
 
-| Category | Tools & Libraries |
+| Category | Tools & libraries |
 | :--- | :--- |
 | **Frontend** | React 18, Vite 6, Tailwind CSS 3, Lucide React, Recharts, Leaflet, OSRM, Motion / React Bits, `@react-oauth/google` |
 | **Backend** | Node.js (ESM), Express 4, Mongoose 8, Zod, `jsonwebtoken`, `bcryptjs`, `google-auth-library`, Helmet, CORS, Morgan |
-| **Database** | MongoDB Atlas + Mongoose ODM |
-| **Hosting** | Vercel (Frontend + `/api/*` rewrite) · Render (Express API) · MongoDB Atlas |
-
----
+| **Database** | MongoDB Atlas + Mongoose |
+| **Hosting** | Vercel (frontend + `/api/*` rewrite) · Render (API) · MongoDB Atlas |
 
 <details>
-<summary><strong>Project Structure (Click to expand)</strong></summary>
+<summary><strong>Project structure</strong></summary>
 
 ```text
 DockGate/
-├── client/                         # React + Vite frontend
-│   ├── public/                     # favicon.svg + warehouse & truck photography
+├── client/                          # React + Vite frontend
+│   ├── public/                      # favicon + warehouse & truck photography
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── AppShellLayout.jsx           # Frosted sidebar, mobile drawer & account shell
-│   │   │   ├── WarehouseMap.jsx             # Leaflet + OSRM driving road map & live pins
-│   │   │   ├── SupervisorAnalyticsCharts.jsx # 4 Recharts interactive analytics charts
-│   │   │   ├── BrandMark.jsx                # Custom warehouse SVG logo
-│   │   │   └── reactbits/                   # ClickSpark, BlurText, CountUp, SpotlightCard, Magnet, GlareHover
-│   │   ├── context/AuthContext.jsx          # Auth state, Google OAuth, profile & password actions
-│   │   ├── lib/api.js                       # sessionStorage JWT client + cold-start retry logic
+│   │   │   ├── AppShellLayout.jsx            # Sidebar, mobile drawer, account shell
+│   │   │   ├── WarehouseMap.jsx              # Leaflet + OSRM road map & live pins
+│   │   │   ├── SupervisorAnalyticsCharts.jsx # 4 Recharts analytics charts
+│   │   │   ├── BrandMark.jsx                 # Warehouse SVG logo
+│   │   │   └── reactbits/                    # ClickSpark, BlurText, CountUp, SpotlightCard, Magnet, GlareHover
+│   │   ├── context/AuthContext.jsx           # Auth state, Google OAuth, profile & password actions
+│   │   ├── lib/api.js                        # sessionStorage JWT client + cold-start retry logic
 │   │   └── pages/
-│   │       ├── LandingPage.jsx              # Editorial landing page + rotating photo wheel
-│   │       ├── LoginPage.jsx                # Sign In, Register & 1-step Google role onboarding
-│   │       ├── SupplierDashboard.jsx        # 5 workspace pages (Book, Appointments, Tracking, Fleet, History)
-│   │       ├── GuardDashboard.jsx           # 7 PO-free gate security pages
-│   │       ├── SupervisorDashboard.jsx      # 7 command board pages (Schedule, Bays, Queue, Map, Carriers, Analytics, Gate Log)
-│   │       ├── SettingsPage.jsx             # Role-aware Account & Profile + Password Change
-│   │       └── DriverPassPage.jsx           # Public zero-login Driver Pass & GPS sharing
-│   └── vercel.json                          # SPA fallback + /api/* proxy to Render
+│   │       ├── LandingPage.jsx               # Landing page + rotating photo wheel
+│   │       ├── LoginPage.jsx                 # Sign in, register, one-step Google role onboarding
+│   │       ├── SupplierDashboard.jsx         # 5 pages: Book, Appointments, Tracking, Fleet, History
+│   │       ├── GuardDashboard.jsx            # 7 PO-free gate security pages
+│   │       ├── SupervisorDashboard.jsx       # 7 pages: Schedule, Bays, Queue, Map, Carriers, Analytics, Gate Log
+│   │       ├── SettingsPage.jsx              # Role-aware profile + password change
+│   │       └── DriverPassPage.jsx            # Public zero-login Driver Pass & GPS sharing
+│   └── vercel.json                           # SPA fallback + /api/* proxy to Render
 │
-└── server/                         # Node.js + Express backend
+└── server/                          # Node.js + Express backend
     ├── src/
-    │   ├── config/                 # db.js, env.js
-    │   ├── constants/              # roles.js, bookingStates.js (strict state machine)
-    │   ├── middleware/             # auth.js, rateLimit.js, errorHandler.js
-    │   ├── models/                 # User, Warehouse, Bay, Truck, Booking, GateEvent
-    │   ├── routes/                 # 10 modular REST routers
-    │   ├── services/               # bookingService.js, keystoneBootstrap.js
-    │   ├── app.js                  # Express middleware & route mounting
-    │   └── index.js                # Startup bootstrap & HTTP listener
-    └── tests/                      # Automated Node unit tests (node --test)
+    │   ├── config/                  # db.js, env.js
+    │   ├── constants/               # roles.js, bookingStates.js (strict state machine)
+    │   ├── middleware/              # auth.js, rateLimit.js, errorHandler.js
+    │   ├── models/                  # User, Warehouse, Bay, Truck, Booking, GateEvent
+    │   ├── routes/                  # 10 modular REST routers
+    │   ├── services/                # bookingService.js, keystoneBootstrap.js
+    │   ├── app.js                   # Middleware & route mounting
+    │   └── index.js                 # Startup bootstrap & HTTP listener
+    └── tests/                       # Node unit tests (node --test)
 ```
 
 </details>
 
-<details>
-<summary><strong>REST API Reference — 31 Endpoints (Click to expand)</strong></summary>
+---
+
+## REST API Reference
+
+33 endpoints across 8 modules.
 
 | Module | Endpoints | Access |
 | :--- | :--- | :--- |
@@ -217,15 +240,16 @@ DockGate/
 | **Bookings** | `GET /api/bookings` · `POST /api/bookings` · `PATCH /api/bookings/:id/reschedule` · `PATCH /api/bookings/:id/vehicle` · `POST /api/bookings/:id/cancel` · `POST /api/bookings/batch-approve` | Supplier / Supervisor |
 | **Gate Guard** | `GET /api/guard/queue` · `GET /api/guard/bays` · `POST /api/guard/walk-in` · `POST /api/guard/bookings/:id/check-in` · `POST /api/guard/bookings/:id/check-out` | Guard |
 | **Fleet & Audit** | `GET / POST / DELETE /api/trucks` · `GET /api/events` | Supplier / Supervisor |
-| **Live Tracking** | `GET /api/tracking/inbound` · `GET /api/driver-pass/:token` · `POST /api/driver-pass/:token/location` | Auth / Public Token |
-
-</details>
+| **Live Tracking** | `GET /api/tracking/inbound` · `GET /api/driver-pass/:token` · `POST /api/driver-pass/:token/location` | Auth / Public token |
 
 ---
 
 ## Local Development Setup
 
-### 1. Clone & Install
+**Prerequisites:** Node.js 18+, npm, a MongoDB Atlas cluster (or local MongoDB), and a Google OAuth 2.0 Client ID.
+
+### 1. Clone & install
+
 ```bash
 git clone https://github.com/ryan54383/DockGate-.git
 cd DockGate-
@@ -234,9 +258,10 @@ npm --prefix server install
 npm --prefix client install
 ```
 
-### 2. Environment Variables
+### 2. Configure environment variables
 
-Create **`server/.env`**:
+**`server/.env`**
+
 ```env
 PORT=5000
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/dockgate
@@ -245,36 +270,63 @@ CLIENT_ORIGIN=http://localhost:5173
 GOOGLE_CLIENT_ID=your-google-oauth-client-id.apps.googleusercontent.com
 ```
 
-Create **`client/.env`**:
+**`client/.env`**
+
 ```env
 VITE_GOOGLE_CLIENT_ID=your-google-oauth-client-id.apps.googleusercontent.com
 ```
 
-### 3. Run Locally
+| Variable | Where | Purpose |
+| :--- | :--- | :--- |
+| `PORT` | server | API port (default `5000`) |
+| `MONGODB_URI` | server | MongoDB connection string |
+| `JWT_SECRET` | server | Signing key for auth tokens; use a long random value |
+| `CLIENT_ORIGIN` | server | Allowed CORS origin (the frontend URL) |
+| `GOOGLE_CLIENT_ID` | server | Verifies Google sign-in tokens |
+| `VITE_GOOGLE_CLIENT_ID` | client | Same Client ID, used by the Google button |
+
+Never commit `.env` files.
+
+### 3. Run
+
 ```bash
-# Terminal 1 — Express API (auto-creates Keystone Cargo Hub & 8 bays on first boot)
+# Terminal 1: Express API (auto-creates the Keystone Cargo Hub warehouse and 8 bays on first boot)
 npm --prefix server run dev
 
-# Terminal 2 — Vite React dev server
+# Terminal 2: Vite dev server
 npm --prefix client run dev
 ```
 
-### 4. Test & Build
+Open <http://localhost:5173>.
+
+### 4. Test & build
+
 ```bash
-npm test        # Runs backend state-machine & IST slot unit tests
-npm run build   # Builds production client bundle (client/dist)
+npm test        # backend state-machine and IST slot unit tests
+npm run build   # production client bundle (client/dist)
 ```
 
 ---
 
 ## Cloud Deployment
 
-| Service | Root Directory | Build / Start Command | Required Env Vars |
+| Service | Root directory | Build / start | Required env vars |
 | :--- | :--- | :--- | :--- |
 | **Render (API)** | `server` | `npm install` / `npm start` | `MONGODB_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `CLIENT_ORIGIN` |
-| **Vercel (Web)** | `client` | `npm run build` (`dist`) | `VITE_GOOGLE_CLIENT_ID` |
-| **MongoDB Atlas** | Cloud Cluster | Network Access `0.0.0.0/0` | Connected via `MONGODB_URI` |
-| **Google Cloud** | OAuth 2.0 Client | Add live Vercel URL to Authorized JS Origins & Redirect URIs | Shared Client ID across Vercel & Render |
+| **Vercel (Web)** | `client` | `npm run build` (output `dist`) | `VITE_GOOGLE_CLIENT_ID` |
+| **MongoDB Atlas** | Cloud cluster | Network Access (see note below) | Connected via `MONGODB_URI` |
+| **Google Cloud** | OAuth 2.0 Client | Add the live Vercel URL to Authorized JavaScript origins and redirect URIs | Same Client ID on Vercel and Render |
+
+> **Security note:** `0.0.0.0/0` in Atlas Network Access is convenient for demos because Render's outbound IPs can change, but it exposes the cluster to the whole internet (still protected by credentials). For production, restrict access to known IPs or use a private connection, and use a strong, unique database password.
+
+### Troubleshooting
+
+| Symptom | Likely cause |
+| :--- | :--- |
+| First request is slow or times out | Free-tier hosts such as Render spin down when idle; the client retries on cold start, so wait a moment |
+| CORS errors in the browser | `CLIENT_ORIGIN` on the API does not exactly match the frontend URL (scheme, host, no trailing slash) |
+| Google sign-in fails with `origin_mismatch` | The frontend URL is missing from Authorized JavaScript origins in Google Cloud |
+| API cannot connect to the database | Wrong `MONGODB_URI`, or the host's IP is not allowed in Atlas Network Access |
 
 ---
 
