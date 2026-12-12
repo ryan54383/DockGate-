@@ -1467,55 +1467,242 @@ export default function SupplierDashboard() {
         </div>
       )}
 
-      {/* VIEW 7: CONNECTED WAREHOUSES DIRECTORY */}
-      {activeNav === 'warehouses' && (
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {warehouses.map((w) => {
-            const isSelected = w._id === warehouseId;
-            return (
-              <div
-                key={w._id}
-                className={`bg-white/85 backdrop-blur-md rounded-[28px] p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)] ring-1 ${
-                  isSelected ? 'ring-[#8a3f14]/40' : 'ring-white/95'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="font-mono text-[11px] font-bold text-[#8a3f14]">
-                      {w.code}
-                    </span>
-                    <h3 className="font-display text-lg font-semibold text-[#16161d] mt-0.5">
-                      {w.name}
-                    </h3>
-                    <p className="text-xs text-[#4f4f5c] mt-1">{w.address}</p>
-                  </div>
-                  {isSelected && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#fdf4ec] border border-[#f0d2bd] text-[10px] font-semibold text-[#8a3f14]">
-                      Selected
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#16161d]/[0.07]">
-                  <span className="font-mono text-xs text-[#6e6e7a]">
-                    Hours: {w.operatingHours?.startHour ?? 6}:00–
-                    {w.operatingHours?.endHour ?? 22}:00 IST
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWarehouseId(w._id);
-                      setActiveNav('book');
-                    }}
-                    className="btn-press px-4 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium"
-                  >
-                    Book at this Hub →
-                  </button>
-                </div>
+      {/* VIEW 7: CONNECTED WAREHOUSES & FACILITY DIRECTORY */}
+      {activeNav === 'warehouses' && (() => {
+        const activeHub = currentWarehouse || warehouses[0];
+        const hubBays = slotGrid?.bays?.map((x) => x.bay) || [];
+        const openHubBays = hubBays.filter((b) => b.status === 'ACTIVE').length;
+        const closedHubBays = hubBays.length - openHubBays;
+        const hubLat = activeHub?.location?.lat ?? 19.2813;
+        const hubLng = activeHub?.location?.lng ?? 73.0483;
+        const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${hubLat},${hubLng}`;
+
+        return (
+          <div className="space-y-5">
+            {/* Multi-hub switcher (shown automatically if more than 1 warehouse exists) */}
+            {warehouses.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {warehouses.map((w) => {
+                  const selected = w._id === activeHub?._id;
+                  return (
+                    <button
+                      key={w._id}
+                      type="button"
+                      onClick={() => setWarehouseId(w._id)}
+                      className={`btn-press px-4 py-2 rounded-full text-xs font-semibold transition-all ${
+                        selected
+                          ? 'bg-[#16161d] text-white shadow-sm'
+                          : 'bg-white/85 text-[#4f4f5c] ring-1 ring-white/95 hover:bg-white'
+                      }`}
+                    >
+                      {w.name} ({w.code})
+                    </button>
+                  );
+                })}
               </div>
-            );
-          })}
-        </section>
-      )}
+            )}
+
+            {/* Full-Width Facility Hero Card */}
+            {activeHub && (
+              <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)] grid grid-cols-1 lg:grid-cols-12">
+                <div className="lg:col-span-5 bg-[#eae6de] h-56 sm:h-64 lg:h-auto min-h-[240px]">
+                  <img
+                    src="/img/dockgate/bays.jpg"
+                    alt={activeHub.name}
+                    className="w-full h-full object-cover object-center block"
+                  />
+                </div>
+                <div className="lg:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5">
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-[#8a3f14] tracking-wide">
+                        {activeHub.code}
+                      </span>
+                      <span className="px-3 py-1 rounded-full bg-[#ECFDF5] text-[#15803d] text-[11px] font-semibold">
+                        Active Facility
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="font-display text-2xl font-bold text-[#16161d] tracking-tight">
+                        {activeHub.name}
+                      </h2>
+                      <p className="text-sm text-[#4f4f5c] mt-1">
+                        {activeHub.address || '4500 Logistics Parkway, Bhiwandi Hub'}
+                      </p>
+                    </div>
+
+                    {/* Key Facility Metrics Strip */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+                      <div className="rounded-[16px] bg-[#f5f2ec]/80 border border-[#16161d]/[0.07] p-3">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                          Operating Hours
+                        </span>
+                        <span className="font-mono text-xs font-bold text-[#16161d] mt-1 block">
+                          {activeHub.operatingHours?.startHour ?? 6}:00–
+                          {activeHub.operatingHours?.endHour ?? 22}:00 IST
+                        </span>
+                      </div>
+                      <div className="rounded-[16px] bg-[#f5f2ec]/80 border border-[#16161d]/[0.07] p-3">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                          Open Bays
+                        </span>
+                        <span className="font-mono text-base font-bold text-[#16a34a] mt-0.5 block tabular-nums">
+                          {openHubBays} / {hubBays.length || 8}
+                        </span>
+                      </div>
+                      <div className="rounded-[16px] bg-[#f5f2ec]/80 border border-[#16161d]/[0.07] p-3">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                          Closed Bays
+                        </span>
+                        <span className="font-mono text-base font-bold text-[#16161d] mt-0.5 block tabular-nums">
+                          {closedHubBays}
+                        </span>
+                      </div>
+                      <div className="rounded-[16px] bg-[#f5f2ec]/80 border border-[#16161d]/[0.07] p-3">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                          Coordinates
+                        </span>
+                        <span className="font-mono text-[11px] font-semibold text-[#16161d] mt-1 block truncate">
+                          {Number(hubLat).toFixed(4)}, {Number(hubLng).toFixed(4)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-[#16161d]/[0.07]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWarehouseId(activeHub._id);
+                        setActiveNav('book');
+                      }}
+                      className="btn-press min-h-10 px-5 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium shadow-xs"
+                    >
+                      Book at this Hub
+                    </button>
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-press min-h-10 px-4 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#ebe6dc] border border-[#16161d]/10 text-xs font-semibold text-[#16161d] inline-flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Open in Google Maps
+                    </a>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Live Bay & Truck Capabilities Grid */}
+            <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#16161d]">
+                    Loading Bays &amp; Vehicle Capabilities
+                  </h3>
+                  <p className="text-xs text-[#6e6e7a] mt-0.5">
+                    Live bay status, supported vehicle types, and maximum axle weight limits.
+                  </p>
+                </div>
+                <span className="text-xs font-mono font-semibold text-[#4f4f5c]">
+                  {hubBays.length} bays configured
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {hubBays.map((bay) => {
+                  const isOpen = bay.status === 'ACTIVE';
+                  const bStart =
+                    bay.operatingHours?.startHour ??
+                    activeHub?.operatingHours?.startHour ??
+                    6;
+                  const bEnd =
+                    bay.operatingHours?.endHour ??
+                    activeHub?.operatingHours?.endHour ??
+                    22;
+                  return (
+                    <div
+                      key={bay._id}
+                      className={`rounded-[20px] border p-4 space-y-2.5 ${
+                        isOpen
+                          ? 'bg-[#f5f2ec]/70 border-[#16161d]/[0.07]'
+                          : 'bg-[#fff7ed] border-[#fed7aa]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-sm font-bold text-[#16161d]">
+                          {bay.bayCode}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                            isOpen
+                              ? 'bg-[#16a34a] text-white'
+                              : 'bg-[#c2410c] text-white'
+                          }`}
+                        >
+                          {isOpen ? 'Open' : 'Closed'}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold text-[#16161d] truncate">
+                          {formatDockType(bay.dockType)}
+                        </p>
+                        <p className="text-[11px] text-[#6e6e7a] truncate">
+                          {bay.name}
+                        </p>
+                      </div>
+                      <div className="pt-2 border-t border-[#16161d]/[0.06] flex items-center justify-between text-[11px] font-mono text-[#4f4f5c]">
+                        <span>{Math.round((bay.maxWeightKg || 25000) / 1000)}t max</span>
+                        <span>
+                          {bStart}:00–{bEnd}:00
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Gate Entry & Arrival Guidelines */}
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 space-y-1.5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.28)]">
+                <span className="font-mono text-[11px] font-bold text-[#8a3f14]">
+                  01 · GATE CHECK-IN
+                </span>
+                <h4 className="font-display text-sm font-bold text-[#16161d]">
+                  4-Digit Gate PIN Required
+                </h4>
+                <p className="text-xs text-[#4f4f5c] leading-relaxed">
+                  Drivers present their 4-digit Gate PIN or truck plate at the Main Gatehouse for instant bay entry.
+                </p>
+              </div>
+              <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 space-y-1.5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.28)]">
+                <span className="font-mono text-[11px] font-bold text-[#8a3f14]">
+                  02 · SLOT POLICY
+                </span>
+                <h4 className="font-display text-sm font-bold text-[#16161d]">
+                  1-Hour Window &amp; Grace Period
+                </h4>
+                <p className="text-xs text-[#4f4f5c] leading-relaxed">
+                  Arrive within your booked hour. Slots automatically release after 30 minutes if a truck does not check in.
+                </p>
+              </div>
+              <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 space-y-1.5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.28)]">
+                <span className="font-mono text-[11px] font-bold text-[#8a3f14]">
+                  03 · DRIVER PASS
+                </span>
+                <h4 className="font-display text-sm font-bold text-[#16161d]">
+                  No Driver App Needed
+                </h4>
+                <p className="text-xs text-[#4f4f5c] leading-relaxed">
+                  Share the Driver Pass link via WhatsApp so drivers get turn-by-turn Maps directions and their bay code.
+                </p>
+              </div>
+            </section>
+          </div>
+        );
+      })()}
 
       {/* VIEW 6: DELIVERY HISTORY */}
       {activeNav === 'history' && (
