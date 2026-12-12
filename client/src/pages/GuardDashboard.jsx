@@ -28,6 +28,7 @@ import {
 export default function GuardDashboard() {
   const [activeNav, setActiveNav] = useState('checkin');
   const [vehicles, setVehicles] = useState([]);
+  const [completedToday, setCompletedToday] = useState([]);
   const [bays, setBays] = useState([]);
   const [trackingData, setTrackingData] = useState({
     warehouse: null,
@@ -56,7 +57,8 @@ export default function GuardDashboard() {
         api.getInboundTracking(),
         api.getGuardBays().catch(() => ({ bays: [] })),
       ]);
-      setVehicles(res.vehicles);
+      setVehicles(res.vehicles || []);
+      setCompletedToday(res.completedToday || []);
       if (trkRes) setTrackingData(trkRes);
       if (bayRes?.bays) setBays(bayRes.bays);
     } catch (err) {
@@ -89,9 +91,22 @@ export default function GuardDashboard() {
 
   const arrivingVehicles = vehicles.filter((v) => v.status === 'APPROVED');
   const atDockVehicles = vehicles.filter((v) => v.status === 'CHECKED_IN');
-  const alertVehicles = vehicles.filter(
-    (v) => v.slotEnd && new Date(v.slotEnd).getTime() < Date.now()
-  );
+  const nowMs = Date.now();
+  const alertVehicles = vehicles.filter((v) => {
+    const startMs = v.slotStart ? new Date(v.slotStart).getTime() : null;
+    const endMs = v.slotEnd ? new Date(v.slotEnd).getTime() : null;
+    if (v.status === 'APPROVED' && startMs && nowMs > startMs + 15 * 60 * 1000) {
+      return true; // 15+ min past scheduled start without check-in
+    }
+    if (v.status === 'CHECKED_IN' && endMs && nowMs > endMs) {
+      return true; // still at dock past scheduled slot end
+    }
+    return false;
+  });
+  const shiftRoster = [...vehicles, ...completedToday];
+  const completedCount = completedToday.filter(
+    (v) => v.status === 'COMPLETED'
+  ).length;
   const bayOccupancy = (
     bays.length > 0
       ? bays
@@ -704,71 +719,172 @@ export default function GuardDashboard() {
 
       {/* VIEW 6: LATE & OVERSTAY ALERTS */}
       {activeNav === 'alerts' && (
-        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-          <h2 className="font-display text-base font-semibold text-[#16161d]">
-            Late Arrivals &amp; Overstays ({alertVehicles.length})
-          </h2>
-          {alertVehicles.length === 0 ? (
-            <p className="text-sm text-[#6e6e7a] py-10 text-center">
-              All trucks are currently on schedule—no late or overstaying vehicles.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {alertVehicles.map((v) => (
-                <div
-                  key={v._id}
-                  className="rounded-[22px] bg-[#fff7ed] border border-[#fed7aa] p-5 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="font-mono text-lg font-bold text-[#16161d]">
-                        {v.plateNumber}
-                      </span>
-                      <p className="text-xs text-[#4f4f5c] mt-0.5">
-                        {v.driverName} · Bay {v.bayCode} ·{' '}
-                        {formatLocalHourWindow(v.slotStart, v.slotEnd)}
-                      </p>
-                    </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#991B1B] text-[11px] font-semibold">
-                      {v.status === 'CHECKED_IN' ? 'Overstay' : 'Late Arrival'}
-                    </span>
-                  </div>
-                  {v.status === 'APPROVED' ? (
-                    <button
-                      type="button"
-                      disabled={busyId === v._id}
-                      onClick={() => handleAction(v, 'check-in')}
-                      className="btn-press w-full min-h-10 rounded-full bg-[#16161d] text-white text-xs font-medium disabled:opacity-50"
-                    >
-                      Let In → Direct to {v.bayCode}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={busyId === v._id}
-                      onClick={() => handleAction(v, 'check-out')}
-                      className="btn-press w-full min-h-10 rounded-full bg-[#16a34a] text-white text-xs font-medium disabled:opacity-50"
-                    >
-                      Check Out Now
-                    </button>
-                  )}
-                </div>
-              ))}
+        <div className="space-y-5">
+          <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[#16161d]">
+                  Late Arrivals &amp; Overstays ({alertVehicles.length})
+                </h2>
+                <p className="text-xs text-[#6e6e7a] mt-0.5">
+                  Flags trucks 15+ min past scheduled start or still docked past their slot end.
+                </p>
+              </div>
             </div>
-          )}
-        </section>
+            {alertVehicles.length === 0 ? (
+              <p className="text-sm text-[#6e6e7a] py-8 text-center">
+                No trucks are currently late or overstaying.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {alertVehicles.map((v) => {
+                  const isOverstay = v.status === 'CHECKED_IN';
+                  const refMs = isOverstay
+                    ? new Date(v.slotEnd).getTime()
+                    : new Date(v.slotStart).getTime();
+                  const minsPast = Math.max(1, Math.round((nowMs - refMs) / 60000));
+                  return (
+                    <div
+                      key={v._id}
+                      className="rounded-[22px] bg-[#fff7ed] border border-[#fed7aa] p-5 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="font-mono text-lg font-bold text-[#16161d]">
+                            {v.plateNumber}
+                          </span>
+                          <p className="text-xs text-[#4f4f5c] mt-0.5">
+                            {v.driverName} · {v.bayCode} ·{' '}
+                            {formatLocalHourWindow(v.slotStart, v.slotEnd)}
+                          </p>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#991B1B] text-[11px] font-semibold whitespace-nowrap">
+                          {isOverstay
+                            ? `Overstay +${minsPast}m`
+                            : `Late +${minsPast}m`}
+                        </span>
+                      </div>
+                      {v.status === 'APPROVED' ? (
+                        <button
+                          type="button"
+                          disabled={busyId === v._id}
+                          onClick={() => handleAction(v, 'check-in')}
+                          className="btn-press w-full min-h-10 rounded-full bg-[#16161d] text-white text-xs font-medium disabled:opacity-50"
+                        >
+                          Check In to {v.bayCode}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyId === v._id}
+                          onClick={() => handleAction(v, 'check-out')}
+                          className="btn-press w-full min-h-10 rounded-full bg-[#16a34a] text-white text-xs font-medium disabled:opacity-50"
+                        >
+                          Check Out Now
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Live Schedule Watchlist for all active trucks */}
+          <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            <h3 className="font-display text-base font-semibold text-[#16161d]">
+              Today&apos;s Live Timing Watchlist ({vehicles.length})
+            </h3>
+            {vehicles.length === 0 ? (
+              <p className="text-sm text-[#6e6e7a] py-6 text-center">
+                No active trucks scheduled today.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#16161d]/[0.07]">
+                {vehicles.map((v) => {
+                  const startMs = v.slotStart ? new Date(v.slotStart).getTime() : nowMs;
+                  const endMs = v.slotEnd ? new Date(v.slotEnd).getTime() : nowMs;
+                  let timingText = 'On schedule';
+                  let timingCls = 'bg-[#ECFDF5] text-[#15803d]';
+                  if (v.status === 'CHECKED_IN') {
+                    const leftMin = Math.round((endMs - nowMs) / 60000);
+                    timingText =
+                      leftMin < 0
+                        ? `Overstay +${Math.abs(leftMin)}m`
+                        : `${leftMin}m left in slot`;
+                    timingCls =
+                      leftMin < 0
+                        ? 'bg-[#FEF2F2] text-[#991B1B]'
+                        : 'bg-[#ECFDF5] text-[#15803d]';
+                  } else if (nowMs > startMs + 15 * 60 * 1000) {
+                    const lateMin = Math.round((nowMs - startMs) / 60000);
+                    timingText = `Late +${lateMin}m`;
+                    timingCls = 'bg-[#FEF2F2] text-[#991B1B]';
+                  } else if (nowMs < startMs) {
+                    const inMin = Math.max(1, Math.round((startMs - nowMs) / 60000));
+                    timingText = `Starts in ${inMin}m`;
+                    timingCls = 'bg-[#f5f2ec] text-[#4f4f5c]';
+                  } else {
+                    timingText = 'Arrival window open';
+                    timingCls = 'bg-[#fdf4ec] text-[#8a3f14]';
+                  }
+                  return (
+                    <div
+                      key={v._id}
+                      className="py-3 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-mono text-sm font-bold text-[#16161d]">
+                          {v.plateNumber}
+                        </span>
+                        <p className="text-xs text-[#6e6e7a]">
+                          {v.driverName} · {v.bayCode} ·{' '}
+                          {formatLocalHourWindow(v.slotStart, v.slotEnd)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold ${timingCls}`}
+                        >
+                          {timingText}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyId === v._id}
+                          onClick={() =>
+                            handleAction(
+                              v,
+                              v.status === 'APPROVED' ? 'check-in' : 'check-out'
+                            )
+                          }
+                          className={`btn-press px-3.5 py-1.5 rounded-full text-xs font-medium text-white disabled:opacity-50 ${
+                            v.status === 'APPROVED'
+                              ? 'bg-[#16161d] hover:bg-black'
+                              : 'bg-[#16a34a] hover:bg-[#15803d]'
+                          }`}
+                        >
+                          {v.status === 'APPROVED' ? 'Check In' : 'Check Out'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
       {/* VIEW 7: SHIFT SUMMARY */}
       {activeNav === 'shift' && (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                Total Scheduled Today
+                Total Shift Traffic
               </span>
               <p className="font-mono text-3xl font-bold text-[#16161d] mt-1 tabular-nums">
-                <CountUp to={vehicles.length} duration={0.8} trigger="load" />
+                <CountUp to={shiftRoster.length} duration={0.8} trigger="load" />
               </p>
             </div>
             <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
@@ -784,20 +900,31 @@ export default function GuardDashboard() {
                 Currently at Dock
               </span>
               <p className="font-mono text-3xl font-bold text-[#16a34a] mt-1 tabular-nums">
-                {atDockCount}
+                <CountUp to={atDockCount} duration={0.8} trigger="load" />
+              </p>
+            </div>
+            <div className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[24px] p-5 shadow-[0_20px_40px_-30px_rgba(40,28,16,0.3)]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                Completed Today
+              </span>
+              <p className="font-mono text-3xl font-bold text-[#16161d] mt-1 tabular-nums">
+                <CountUp to={completedCount} duration={0.8} trigger="load" />
               </p>
             </div>
           </div>
 
           <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-            <div className="px-5 py-4 border-b border-[#16161d]/[0.07]">
+            <div className="px-5 py-4 border-b border-[#16161d]/[0.07] flex items-center justify-between gap-2">
               <h3 className="font-display text-base font-semibold text-[#16161d]">
-                Active Gate Roster (Handover Sheet)
+                Shift Handover Roster ({shiftRoster.length})
               </h3>
+              <span className="text-xs text-[#6e6e7a]">
+                Active + Completed trucks for today
+              </span>
             </div>
-            {vehicles.length === 0 ? (
+            {shiftRoster.length === 0 ? (
               <div className="p-8 text-center text-sm text-[#6e6e7a]">
-                No vehicles scheduled for today&apos;s shift.
+                No vehicles recorded for today&apos;s shift yet.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -822,7 +949,7 @@ export default function GuardDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#16161d]/[0.07]">
-                    {vehicles.map((v) => (
+                    {shiftRoster.map((v) => (
                       <tr key={v._id} className="even:bg-[#f5f2ec]/25">
                         <td className="px-4 py-3 font-mono text-xs font-bold text-[#16161d] border-r border-[#16161d]/[0.06]">
                           {v.plateNumber}

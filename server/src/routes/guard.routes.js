@@ -31,6 +31,7 @@ function toGuardVehicleView(booking, bayCode) {
     slotEnd: booking.slotEnd,
     gatePassCode: booking.gatePassCode || null,
     checkedInAt: booking.checkedInAt || null,
+    completedAt: booking.completedAt || null,
   };
 }
 
@@ -78,17 +79,31 @@ router.get(
       }
     }
 
-    const bookings = await Booking.find(query)
-      .select(
-        '_id bayId plateNumber driverName status slotStart slotEnd gatePassCode checkedInAt'
-      )
-      .populate('bayId', 'bayCode')
-      .sort({ slotStart: 1 })
-      .lean();
+    const [bookings, completedBookings] = await Promise.all([
+      Booking.find(query)
+        .select(
+          '_id bayId plateNumber driverName status slotStart slotEnd gatePassCode checkedInAt completedAt'
+        )
+        .populate('bayId', 'bayCode')
+        .sort({ slotStart: 1 })
+        .lean(),
+      Booking.find({
+        warehouseId: req.user.warehouseId,
+        status: { $in: [BOOKING_STATUS.COMPLETED, BOOKING_STATUS.NO_SHOW] },
+        slotStart: { $gte: todayRange.start, $lte: todayRange.end },
+      })
+        .select(
+          '_id bayId plateNumber driverName status slotStart slotEnd gatePassCode checkedInAt completedAt'
+        )
+        .populate('bayId', 'bayCode')
+        .sort({ completedAt: -1, slotStart: -1 })
+        .lean(),
+    ]);
 
     res.json({
       date: todayRange.istDateStr,
       vehicles: bookings.map((b) => toGuardVehicleView(b)),
+      completedToday: completedBookings.map((b) => toGuardVehicleView(b)),
     });
   })
 );
