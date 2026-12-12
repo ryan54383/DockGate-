@@ -609,12 +609,6 @@ export default function SupplierDashboard() {
     },
     { id: 'tracking', label: 'Live Tracking', icon: MapPin },
     { id: 'fleet', label: 'Saved Fleet', icon: Users },
-    {
-      id: 'challans',
-      label: 'Challans & POs',
-      icon: FileText,
-      badge: openChallans.length,
-    },
     { id: 'history', label: 'Delivery History', icon: History },
     { id: 'warehouses', label: 'Warehouses', icon: Building2 },
   ];
@@ -655,8 +649,6 @@ export default function SupplierDashboard() {
           ? 'My Appointments'
           : activeNav === 'tracking'
           ? 'Live Fleet Tracking'
-          : activeNav === 'challans'
-          ? 'Open Challans & POs'
           : activeNav === 'history'
           ? 'Delivery History'
           : activeNav === 'warehouses'
@@ -1473,65 +1465,6 @@ export default function SupplierDashboard() {
             )}
           </section>
         </div>
-      )}
-
-      {/* VIEW 5: CHALLANS & POs */}
-      {activeNav === 'challans' && (
-        <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] overflow-hidden shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-          <div className="px-5 py-4 border-b border-[#16161d]/[0.07] flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-display text-base font-semibold text-[#16161d]">
-                Open Dispatch Challans ({openChallans.length})
-              </h3>
-              <p className="text-xs text-[#6e6e7a] mt-0.5">
-                Pick any open PO / Challan to pre-fill your next dock booking
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const autoPo = `CH-${Math.floor(1000 + Math.random() * 9000)}`;
-                setForm((prev) => ({ ...prev, poNumber: autoPo }));
-                setActiveNav('book');
-              }}
-              className="btn-press min-h-9 px-4 py-1.5 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Generate New Challan
-            </button>
-          </div>
-          {openChallans.length === 0 ? (
-            <div className="p-10 text-center text-sm text-[#6e6e7a]">
-              All open challans have been scheduled. Generate a new one above.
-            </div>
-          ) : (
-            <div className="divide-y divide-[#16161d]/[0.06]">
-              {openChallans.map((c) => (
-                <div
-                  key={c.poNumber}
-                  className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-[#f5f2ec]/40"
-                >
-                  <div>
-                    <p className="font-mono text-sm font-bold text-[#16161d]">
-                      {c.poNumber}
-                    </p>
-                    <p className="text-xs text-[#6e6e7a] mt-0.5">{c.label}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForm((prev) => ({ ...prev, poNumber: c.poNumber }));
-                      setActiveNav('book');
-                    }}
-                    className="btn-press px-4 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#16161d] hover:text-white border border-[#16161d]/10 text-xs font-semibold text-[#16161d] transition-colors"
-                  >
-                    Book with this PO →
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
       )}
 
       {/* VIEW 7: CONNECTED WAREHOUSES DIRECTORY */}
