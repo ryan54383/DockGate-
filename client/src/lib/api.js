@@ -120,6 +120,10 @@ export const api = {
     request('/auth/verify-supplier', { method: 'POST', body: JSON.stringify(body) }),
   register: (body) => request('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
   me: () => request('/auth/me'),
+  updateProfile: (body) =>
+    request('/auth/profile', { method: 'PATCH', body: JSON.stringify(body) }),
+  changePassword: (body) =>
+    request('/auth/change-password', { method: 'POST', body: JSON.stringify(body) }),
 
   getWarehouses: () => request('/warehouses'),
   createWarehouse: (body) =>

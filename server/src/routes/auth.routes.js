@@ -357,4 +357,74 @@ router.get(
   })
 );
 
+router.patch(
+  '/profile',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+      companyName: z.string().trim().max(120).optional(),
+      gstin: z.string().trim().max(20).optional(),
+      primaryPlate: z.string().trim().max(24).optional(),
+      fleetRcNumber: z.string().trim().max(40).optional(),
+    });
+    const data = schema.parse(req.body || {});
+    const user = await User.findById(req.user._id);
+    if (!user) throw new AppError(404, 'User not found', 'NOT_FOUND');
+
+    user.name = data.name;
+    if (user.role === ROLES.SUPPLIER) {
+      if (data.companyName !== undefined) user.companyName = data.companyName;
+      if (data.gstin !== undefined) {
+        if (data.gstin && !GSTIN_REGEX.test(data.gstin)) {
+          throw new AppError(
+            400,
+            'Enter a valid 15-character GSTIN (e.g. 27AABCU9603R1ZM)',
+            'INVALID_GSTIN'
+          );
+        }
+        user.gstin = data.gstin.toUpperCase();
+      }
+      if (data.primaryPlate !== undefined) {
+        user.primaryPlate = data.primaryPlate.toUpperCase();
+      }
+      if (data.fleetRcNumber !== undefined) {
+        user.fleetRcNumber = data.fleetRcNumber.toUpperCase();
+      }
+    }
+
+    await user.save();
+    res.json({ user: sanitizeUser(user) });
+  })
+);
+
+router.post(
+  '/change-password',
+  requireAuth,
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const schema = z.object({
+      currentPassword: z.string().optional().default(''),
+      newPassword: z
+        .string()
+        .min(6, 'New password must be at least 6 characters')
+        .max(128),
+    });
+    const { currentPassword, newPassword } = schema.parse(req.body || {});
+    const user = await User.findById(req.user._id).select('+passwordHash');
+    if (!user) throw new AppError(404, 'User not found', 'NOT_FOUND');
+
+    if (currentPassword) {
+      const valid = await user.comparePassword(currentPassword);
+      if (!valid) {
+        throw new AppError(401, 'Current password is incorrect', 'INVALID_PASSWORD');
+      }
+    }
+
+    user.passwordHash = await User.hashPassword(newPassword);
+    await user.save();
+    res.json({ ok: true, message: 'Password updated successfully' });
+  })
+);
+
 export default router;

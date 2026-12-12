@@ -57,6 +57,16 @@ export function AuthProvider({ children }) {
     return res.user;
   }
 
+  async function updateProfile(payload) {
+    const res = await api.updateProfile(payload);
+    setUser(res.user);
+    return res.user;
+  }
+
+  async function changePassword(payload) {
+    return api.changePassword(payload);
+  }
+
   function logout() {
     setStoredToken(null);
     setUser(null);
@@ -72,6 +82,8 @@ export function AuthProvider({ children }) {
         completeGoogle,
         verifySupplier,
         register,
+        updateProfile,
+        changePassword,
         logout,
       }}
     >
