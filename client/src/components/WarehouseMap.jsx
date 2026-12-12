@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ExternalLink, Navigation } from 'lucide-react';
@@ -15,13 +15,23 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function createPinIcon(color, label) {
+const TRUCK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>`;
+const GATE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>`;
+
+function createPinIcon(color, label, isWarehouse = false) {
   return L.divIcon({
     className: 'dockgate-map-pin',
-    html: `<div style="display:inline-flex;align-items:center;gap:5px;background:${color};color:#FFFFFF;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;padding:4px 8px;border-radius:8px;box-shadow:0 4px 12px rgba(15,23,42,0.25);border:2px solid #FFFFFF;white-space:nowrap;transform:translate(-50%,-50%);">${label}</div>`,
+    html: `<div style="display:inline-flex;align-items:center;gap:5px;background:${color};color:#FFFFFF;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;padding:5px 9px;border-radius:9999px;box-shadow:0 6px 16px rgba(22,22,29,0.28);border:2px solid #FFFFFF;white-space:nowrap;transform:translate(-50%,-50%);">${isWarehouse ? GATE_SVG : TRUCK_SVG}<span>${label}</span></div>`,
     iconSize: [0, 0],
     iconAnchor: [0, 0],
   });
+}
+
+function escapeHtml(val = '') {
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 export default function WarehouseMap({
@@ -35,26 +45,41 @@ export default function WarehouseMap({
   const mapElRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
+  const markersRef = useRef(new Map());
+  const fittedRef = useRef(false);
+  const [stepTick, setStepTick] = useState(0);
 
   const center = warehouse?.location || { lat: 19.2813, lng: 73.0483 };
 
-  const trackedTrucks = useMemo(
-    () =>
-      trucks
-        .filter((t) => t.tracking?.lat != null && t.tracking?.lng != null)
-        .map((t) => {
-          const distKm = haversineKm(
-            center.lat,
-            center.lng,
-            t.tracking.lat,
-            t.tracking.lng
-          );
-          const etaMin = Math.max(1, Math.round((distKm / 35) * 60));
-          return { ...t, distKm, etaMin };
-        })
-        .sort((a, b) => a.distKm - b.distKm),
-    [trucks, center.lat, center.lng]
-  );
+  // Gently advance estimated approaching trucks toward the gate every 4 seconds
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setStepTick((t) => (t + 1) % 24);
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const trackedTrucks = useMemo(() => {
+    const progress = stepTick * 0.025; // moves up to 57.5% closer then loops smoothly
+    return trucks
+      .filter((t) => t.tracking?.lat != null && t.tracking?.lng != null)
+      .map((t) => {
+        const atDock = t.status === 'CHECKED_IN';
+        const isLiveGps = Boolean(t.tracking?.isSharing);
+        let lat = t.tracking.lat;
+        let lng = t.tracking.lng;
+
+        if (!atDock && !isLiveGps) {
+          lat = lat + (center.lat - lat) * progress;
+          lng = lng + (center.lng - lng) * progress;
+        }
+
+        const distKm = haversineKm(center.lat, center.lng, lat, lng);
+        const etaMin = Math.max(1, Math.round((distKm / 35) * 60));
+        return { ...t, displayLat: lat, displayLng: lng, distKm, etaMin };
+      })
+      .sort((a, b) => a.distKm - b.distKm);
+  }, [trucks, center.lat, center.lng, stepTick]);
 
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
@@ -83,6 +108,7 @@ export default function WarehouseMap({
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
+      fittedRef.current = false;
     };
   }, []);
 
@@ -92,24 +118,86 @@ export default function WarehouseMap({
     if (!map || !layer) return;
 
     layer.clearLayers();
-    map.setView([center.lat, center.lng], 13, { animate: true });
+    markersRef.current.clear();
+
+    const boundsPoints = [[center.lat, center.lng]];
 
     // Warehouse Gate Pin
     L.marker([center.lat, center.lng], {
-      icon: createPinIcon('#16161d', warehouse?.code || 'GATE'),
-    }).addTo(layer);
+      icon: createPinIcon('#16161d', warehouse?.code || 'GATE', true),
+      zIndexOffset: 500,
+    })
+      .bindPopup(
+        `<div style="font-family:Inter,sans-serif;font-size:12px;"><strong>${escapeHtml(
+          warehouse?.name || 'Keystone Cargo Hub'
+        )}</strong><br/><span style="color:#6e6e7a;">${escapeHtml(
+          warehouse?.code || 'WH-KEYSTONE-01'
+        )}</span></div>`
+      )
+      .addTo(layer);
 
-    // Live Truck Markers
+    // Live Truck Markers + Approach Route Lines
     for (const t of trackedTrucks) {
       const atDock = t.status === 'CHECKED_IN';
-      L.marker([t.tracking.lat, t.tracking.lng], {
+      const pos = [t.displayLat, t.displayLng];
+      boundsPoints.push(pos);
+
+      if (!atDock) {
+        L.polyline([pos, [center.lat, center.lng]], {
+          color: '#8a3f14',
+          weight: 2.2,
+          opacity: 0.65,
+          dashArray: '6, 8',
+        }).addTo(layer);
+      }
+
+      const marker = L.marker(pos, {
         icon: createPinIcon(
           atDock ? '#16a34a' : '#8a3f14',
-          `${t.plateNumber} · ${atDock ? t.bayCode : `~${t.etaMin}m`}`
+          `${t.plateNumber} · ${atDock ? t.bayCode || 'Dock' : `~${t.etaMin}m`}`,
+          false
         ),
-      }).addTo(layer);
+        zIndexOffset: atDock ? 400 : 300,
+      })
+        .bindPopup(
+          `<div style="font-family:Inter,sans-serif;font-size:12px;line-height:1.45;">
+            <div style="font-family:'JetBrains Mono',monospace;font-weight:700;color:#16161d;">${escapeHtml(
+              t.plateNumber
+            )}</div>
+            <div style="color:#4f4f5c;">Driver: ${escapeHtml(t.driverName || 'Assigned Driver')}</div>
+            <div style="color:#4f4f5c;">Bay: <strong>${escapeHtml(
+              t.bayCode || 'Assigned'
+            )}</strong>${t.gatePassCode ? ` · PIN <strong>${escapeHtml(t.gatePassCode)}</strong>` : ''}</div>
+            <div style="margin-top:2px;font-weight:600;color:${atDock ? '#16a34a' : '#8a3f14'};">${
+              atDock ? 'At Dock' : `Approaching · ${t.distKm.toFixed(1)} km (~${t.etaMin}m)`
+            }</div>
+          </div>`
+        )
+        .addTo(layer);
+
+      markersRef.current.set(t._id, marker);
     }
-  }, [center.lat, center.lng, warehouse?.code, trackedTrucks]);
+
+    // Auto-fit once when trucks are present so both hub & trucks are visible
+    if (boundsPoints.length > 1 && !fittedRef.current) {
+      map.fitBounds(boundsPoints, { padding: [36, 36], maxZoom: 14 });
+      fittedRef.current = true;
+    } else if (boundsPoints.length === 1) {
+      map.setView([center.lat, center.lng], 13, { animate: false });
+      fittedRef.current = false;
+    }
+  }, [center.lat, center.lng, warehouse?.code, warehouse?.name, trackedTrucks]);
+
+  function focusTruck(t) {
+    const map = mapRef.current;
+    const marker = markersRef.current.get(t._id);
+    if (map) {
+      map.flyTo([t.displayLat, t.displayLng], 14, { duration: 0.6 });
+    }
+    if (marker) {
+      marker.openPopup();
+    }
+  }
 
   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${center.lat},${center.lng}`;
 
@@ -170,18 +258,20 @@ export default function WarehouseMap({
               </p>
             ) : (
               <div className="space-y-2">
-                {trackedTrucks.slice(0, 4).map((t) => {
+                {trackedTrucks.slice(0, 6).map((t) => {
                   const atDock = t.status === 'CHECKED_IN';
                   return (
-                    <div
+                    <button
                       key={t._id}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-[8px] bg-[#F4F7FA] border border-[#DCE3EC]"
+                      type="button"
+                      onClick={() => focusTruck(t)}
+                      className="w-full text-left flex items-center justify-between gap-2 p-2.5 rounded-[12px] bg-[#f5f2ec]/75 hover:bg-[#f5f2ec] border border-[#16161d]/[0.08] transition-colors"
                     >
                       <div className="min-w-0">
-                        <p className="font-mono text-xs font-bold text-[#0F172A] truncate">
+                        <p className="font-mono text-xs font-bold text-[#16161d] truncate">
                           {t.plateNumber}
                         </p>
-                        <p className="text-[11px] text-[#64748B] truncate">
+                        <p className="text-[11px] text-[#6e6e7a] truncate">
                           {t.bayCode} · {t.driverName}
                         </p>
                       </div>
@@ -189,14 +279,14 @@ export default function WarehouseMap({
                         className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold shrink-0 ${
                           atDock
                             ? 'bg-[#ECFDF5] text-[#065F46]'
-                            : 'bg-[#E6F0FF] text-[#0052CC]'
+                            : 'bg-[#fdf4ec] text-[#8a3f14]'
                         }`}
                       >
                         {atDock
                           ? 'At Dock'
                           : `${t.distKm.toFixed(1)} km · ~${t.etaMin}m`}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
