@@ -708,12 +708,13 @@ export default function SupplierDashboard() {
         </div>
       )}
 
-      {/* VIEW 1: 3-STEP STRAIGHTFORWARD DISPATCH (TRUCK -> TIME -> CONFIRM) */}
+      {/* VIEW 1: 3-STEP STRAIGHTFORWARD DISPATCH (TRUCK | MAP -> FULL-WIDTH TIME & BAY -> CONFIRM) */}
       {activeNav === 'book' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-          {/* Left 7 cols: 1. Select Truck (4 Bright Cards) -> 2. Select Time -> 3. Confirm */}
-          <section className="lg:col-span-7 min-w-0 bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 lg:p-7 space-y-6 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
-            <form onSubmit={handleCreateBooking} className="space-y-6">
+        <form onSubmit={handleCreateBooking} className="space-y-5">
+          {/* Top Row: Left 7 cols (Trucks) | Right 5 cols (Pass + Live Map) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+            {/* Left 7 cols: 1. Select Truck (4 Bright Cards) */}
+            <section className="lg:col-span-7 min-w-0 bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
               {/* Step 1: 4 Bright Truck Cards (2 Drivers each, auto-selected) */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -820,267 +821,270 @@ export default function SupplierDashboard() {
                   })}
                 </div>
               </div>
+            </section>
 
-              {/* Step 2: Pick Date & Time */}
-              <div className="space-y-3 pt-4 border-t border-[#E2E8F0]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                    2. Select Time (Bay Auto-Assigned)
-                  </span>
-                  <div className="inline-flex p-1 rounded-full bg-[#16161d]/[0.05]">
+            {/* Right 5 cols: Instant Pass Card (when booked) + Real Leaflet Map */}
+            <div className="lg:col-span-5 min-w-0 space-y-5">
+              {lastCreated && (
+                <div className="animate-banner-enter rounded-[28px] bg-[#16161d] text-white p-5 sm:p-6 space-y-4 shadow-[0_30px_60px_-28px_rgba(22,22,29,0.6)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A7F3D0]">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Appointment Confirmed
+                    </span>
+                    <span className="font-mono text-xs font-bold bg-white/15 px-2.5 py-0.5 rounded-full">
+                      {lastCreated.bayId?.bayCode || 'Assigned Bay'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-3">
+                    <div>
+                      <span className="block text-[10px] font-mono uppercase text-[#BFDBFE]">
+                        4-Digit Gate Pass
+                      </span>
+                      <span className="font-mono text-3xl sm:text-4xl font-bold tracking-widest">
+                        {lastCreated.gatePassCode}
+                      </span>
+                    </div>
+                    <div className="sm:text-right text-xs text-[#E2E8F0] min-w-0">
+                      <p className="font-mono font-bold truncate">
+                        {lastCreated.plateNumber}
+                      </p>
+                      <p className="truncate">{lastCreated.driverName}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-white/15">
                     <button
                       type="button"
-                      onClick={() => setDate(todayStr)}
-                      className={`btn-press px-3.5 py-1 rounded-full text-xs font-semibold ${
-                        date === todayStr
-                          ? 'bg-white text-[#16161d] shadow-xs'
-                          : 'text-[#4f4f5c]'
-                      }`}
+                      onClick={() => handleCopyPass(lastCreated)}
+                      className="btn-press flex-1 min-w-[100px] py-2 px-3 rounded-full bg-white text-[#16161d] text-xs font-bold inline-flex items-center justify-center gap-1.5"
                     >
-                      Today
+                      {copiedId === lastCreated._id ? (
+                        <Check className="w-3.5 h-3.5 text-[#16a34a]" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      {copiedId === lastCreated._id ? 'Copied!' : 'Copy Pass'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setDate(tomorrowStr)}
-                      className={`btn-press px-3.5 py-1 rounded-full text-xs font-semibold ${
-                        date === tomorrowStr
-                          ? 'bg-white text-[#16161d] shadow-xs'
-                          : 'text-[#4f4f5c]'
-                      }`}
+                    <a
+                      href={getWhatsAppUrl(lastCreated)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-press flex-1 min-w-[110px] py-2 px-3 rounded-full bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                     >
-                      Tomorrow
-                    </button>
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      WhatsApp
+                    </a>
+                    {lastCreated.driverToken && (
+                      <a
+                        href={`/pass/${lastCreated.driverToken}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-press flex-1 min-w-[100px] py-2 px-3 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Driver Link
+                      </a>
+                    )}
                   </div>
                 </div>
+              )}
 
-                {timeSlots.length === 0 ? (
-                  <p className="text-xs text-[#64748B] py-4">
-                    No open slots for this date.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                    {timeSlots.map((slot) => {
-                      const active = selectedHourIso === slot.slotStart;
-                      const full = slot.openCount === 0;
-                      return (
-                        <button
-                          key={slot.slotStart}
-                          type="button"
-                          disabled={full}
-                          onClick={() => setSelectedHourIso(slot.slotStart)}
-                          className={`btn-press p-2.5 rounded-[14px] border text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+              <WarehouseMap
+                warehouse={currentWarehouse}
+                trucks={trackingData.trucks}
+                title={currentWarehouse?.name || 'Facility Map'}
+                heightClass="h-60 sm:h-72 lg:h-[340px]"
+                compact
+              />
+            </div>
+          </div>
+
+          {/* Bottom Full-Width Horizontal Card: Step 2 (Select Time + Live Bay Status) & Step 3 (Confirm) */}
+          <section className="w-full min-w-0 bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-5 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+            {/* Step 2: Pick Date & Time */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  2. Select Time (Bay Auto-Assigned)
+                </span>
+                <div className="inline-flex p-1 rounded-full bg-[#16161d]/[0.05]">
+                  <button
+                    type="button"
+                    onClick={() => setDate(todayStr)}
+                    className={`btn-press px-3.5 py-1 rounded-full text-xs font-semibold ${
+                      date === todayStr
+                        ? 'bg-white text-[#16161d] shadow-xs'
+                        : 'text-[#4f4f5c]'
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDate(tomorrowStr)}
+                    className={`btn-press px-3.5 py-1 rounded-full text-xs font-semibold ${
+                      date === tomorrowStr
+                        ? 'bg-white text-[#16161d] shadow-xs'
+                        : 'text-[#4f4f5c]'
+                    }`}
+                  >
+                    Tomorrow
+                  </button>
+                </div>
+              </div>
+
+              {timeSlots.length === 0 ? (
+                <p className="text-xs text-[#64748B] py-4">
+                  No open slots for this date.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-7 gap-2.5">
+                  {timeSlots.map((slot) => {
+                    const active = selectedHourIso === slot.slotStart;
+                    const full = slot.openCount === 0;
+                    return (
+                      <button
+                        key={slot.slotStart}
+                        type="button"
+                        disabled={full}
+                        onClick={() => setSelectedHourIso(slot.slotStart)}
+                        className={`btn-press p-2.5 rounded-[14px] border text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                          active
+                            ? 'bg-[#16161d] border-[#16161d] text-white shadow-sm'
+                            : full
+                            ? 'bg-[#f5f2ec]/60 border-[#16161d]/[0.06] text-[#8b8b97]'
+                            : 'bg-white/90 border-[#16161d]/[0.08] text-[#16161d] hover:border-[#8a3f14]/50 hover:bg-white'
+                        }`}
+                      >
+                        <div className="font-mono text-xs font-bold tabular-nums">
+                          {slot.startLabel}
+                        </div>
+                        <div
+                          className={`text-[10px] font-semibold mt-0.5 ${
                             active
-                              ? 'bg-[#16161d] border-[#16161d] text-white shadow-sm'
+                              ? 'text-[#f7dcb8]'
                               : full
-                              ? 'bg-[#f5f2ec]/60 border-[#16161d]/[0.06] text-[#8b8b97]'
-                              : 'bg-white/90 border-[#16161d]/[0.08] text-[#16161d] hover:border-[#8a3f14]/50 hover:bg-white'
+                              ? 'text-[#8b8b97]'
+                              : 'text-[#16a34a]'
                           }`}
                         >
-                          <div className="font-mono text-xs font-bold tabular-nums">
-                            {slot.startLabel}
-                          </div>
-                          <div
-                            className={`text-[10px] font-semibold mt-0.5 ${
-                              active
-                                ? 'text-[#f7dcb8]'
-                                : full
-                                ? 'text-[#8b8b97]'
-                                : 'text-[#16a34a]'
-                            }`}
-                          >
-                            {full ? 'Full' : `${slot.openCount} open`}
+                          {full ? 'Full' : `${slot.openCount} open`}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Live Bay Status for Selected Slot */}
+              {slotGrid?.bays?.length > 0 && selectedHourIso && (
+                <div className="pt-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
+                      Live Bay Status (Selected Slot)
+                    </span>
+                    {selectedBayId && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBayId('')}
+                        className="text-[11px] font-semibold text-[#8a3f14] hover:underline"
+                      >
+                        Reset to Auto-assign
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                    {slotGrid.bays.map(({ bay, slots }) => {
+                      const match = slots.find(
+                        (s) => s.slotStart === selectedHourIso
+                      );
+                      const isClosed =
+                        bay.status !== 'ACTIVE' || match?.status === 'CLOSED';
+                      const isOccupied =
+                        !isClosed && match?.status !== 'AVAILABLE';
+                      const isOpen = !isClosed && !isOccupied;
+                      const pinned = selectedBayId === bay._id;
+                      return (
+                        <button
+                          key={bay._id}
+                          type="button"
+                          disabled={!isOpen}
+                          onClick={() =>
+                            setSelectedBayId(pinned ? '' : bay._id)
+                          }
+                          className={`rounded-[14px] border p-2.5 text-left transition-all disabled:cursor-not-allowed ${
+                            pinned
+                              ? 'bg-[#16161d] border-[#16161d] text-white'
+                              : isClosed
+                              ? 'bg-[#fff7ed] border-[#fed7aa] text-[#9a3412]'
+                              : isOccupied
+                              ? 'bg-[#f5f2ec]/70 border-[#16161d]/10 text-[#6e6e7a]'
+                              : 'bg-white border-[#16161d]/10 text-[#16161d] hover:border-[#16a34a]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-mono text-xs font-bold">
+                              {bay.bayCode}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[9px] font-semibold ${
+                                pinned
+                                  ? 'bg-white/20 text-white'
+                                  : isClosed
+                                  ? 'bg-[#c2410c] text-white'
+                                  : isOccupied
+                                  ? 'bg-[#16161d] text-white'
+                                  : 'bg-[#16a34a] text-white'
+                              }`}
+                            >
+                              {isClosed
+                                ? 'Closed'
+                                : isOccupied
+                                ? 'Occupied'
+                                : 'Open'}
+                            </span>
                           </div>
                         </button>
                       );
                     })}
                   </div>
-                )}
-
-                {/* Live Bay Status for Selected Slot */}
-                {slotGrid?.bays?.length > 0 && selectedHourIso && (
-                  <div className="pt-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6e6e7a]">
-                        Live Bay Status (Selected Slot)
-                      </span>
-                      {selectedBayId && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedBayId('')}
-                          className="text-[11px] font-semibold text-[#8a3f14] hover:underline"
-                        >
-                          Reset to Auto-assign
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {slotGrid.bays.map(({ bay, slots }) => {
-                        const match = slots.find(
-                          (s) => s.slotStart === selectedHourIso
-                        );
-                        const isClosed =
-                          bay.status !== 'ACTIVE' || match?.status === 'CLOSED';
-                        const isOccupied =
-                          !isClosed && match?.status !== 'AVAILABLE';
-                        const isOpen = !isClosed && !isOccupied;
-                        const pinned = selectedBayId === bay._id;
-                        return (
-                          <button
-                            key={bay._id}
-                            type="button"
-                            disabled={!isOpen}
-                            onClick={() =>
-                              setSelectedBayId(pinned ? '' : bay._id)
-                            }
-                            className={`rounded-[14px] border p-2.5 text-left transition-all disabled:cursor-not-allowed ${
-                              pinned
-                                ? 'bg-[#16161d] border-[#16161d] text-white'
-                                : isClosed
-                                ? 'bg-[#fff7ed] border-[#fed7aa] text-[#9a3412]'
-                                : isOccupied
-                                ? 'bg-[#f5f2ec]/70 border-[#16161d]/10 text-[#6e6e7a]'
-                                : 'bg-white border-[#16161d]/10 text-[#16161d] hover:border-[#16a34a]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="font-mono text-xs font-bold">
-                                {bay.bayCode}
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[9px] font-semibold ${
-                                  pinned
-                                    ? 'bg-white/20 text-white'
-                                    : isClosed
-                                    ? 'bg-[#c2410c] text-white'
-                                    : isOccupied
-                                    ? 'bg-[#16161d] text-white'
-                                    : 'bg-[#16a34a] text-white'
-                                }`}
-                              >
-                                {isClosed
-                                  ? 'Closed'
-                                  : isOccupied
-                                  ? 'Occupied'
-                                  : 'Open'}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Step 3: Confirm & Auto-Send PIN to Driver */}
-              <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs text-[#4f4f5c]">
-                  {selectedFleet?.nextDriver ? (
-                    <>
-                      Dispatching{' '}
-                      <span className="font-semibold text-[#16161d]">
-                        {selectedFleet.nextDriver.name}
-                      </span>{' '}
-                      ({selectedFleet.plateNumber}) · PIN sent automatically
-                    </>
-                  ) : (
-                    <span className="text-[#dc2626] font-semibold">
-                      Both drivers for this truck are currently on trip
-                    </span>
-                  )}
                 </div>
-                <Magnet padding={45} magnetStrength={5} disabled={submitting || !selectedHourIso || !selectedFleet?.nextDriver}>
-                  <button
-                    type="submit"
-                    disabled={
-                      submitting || !selectedHourIso || !selectedFleet?.nextDriver
-                    }
-                    className="btn-press w-full sm:w-auto min-h-11 px-6 py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-sm font-medium shadow-[0_12px_24px_-12px_rgba(22,22,29,0.5)] disabled:opacity-50"
-                  >
-                    {submitting
-                      ? 'Dispatching...'
-                      : '3. Confirm & Send PIN to Driver'}
-                  </button>
-                </Magnet>
+              )}
+            </div>
+
+            {/* Step 3: Confirm & Auto-Send PIN to Driver */}
+            <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-[#4f4f5c]">
+                {selectedFleet?.nextDriver ? (
+                  <>
+                    Dispatching{' '}
+                    <span className="font-semibold text-[#16161d]">
+                      {selectedFleet.nextDriver.name}
+                    </span>{' '}
+                    ({selectedFleet.plateNumber}) · PIN sent automatically
+                  </>
+                ) : (
+                  <span className="text-[#dc2626] font-semibold">
+                    Both drivers for this truck are currently on trip
+                  </span>
+                )}
               </div>
-            </form>
+              <Magnet padding={45} magnetStrength={5} disabled={submitting || !selectedHourIso || !selectedFleet?.nextDriver}>
+                <button
+                  type="submit"
+                  disabled={
+                    submitting || !selectedHourIso || !selectedFleet?.nextDriver
+                  }
+                  className="btn-press w-full sm:w-auto min-h-11 px-6 py-2.5 rounded-full bg-[#16161d] hover:bg-black text-white text-sm font-medium shadow-[0_12px_24px_-12px_rgba(22,22,29,0.5)] disabled:opacity-50"
+                >
+                  {submitting
+                    ? 'Dispatching...'
+                    : '3. Confirm & Send PIN to Driver'}
+                </button>
+              </Magnet>
+            </div>
           </section>
-
-          {/* Right 5 cols: Instant Pass Card (when booked) + Real Leaflet Map */}
-          <div className="lg:col-span-5 min-w-0 space-y-5">
-            {lastCreated && (
-              <div className="animate-banner-enter rounded-[28px] bg-[#16161d] text-white p-5 sm:p-6 space-y-4 shadow-[0_30px_60px_-28px_rgba(22,22,29,0.6)]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A7F3D0]">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Appointment Confirmed
-                  </span>
-                  <span className="font-mono text-xs font-bold bg-white/15 px-2.5 py-0.5 rounded-full">
-                    {lastCreated.bayId?.bayCode || 'Assigned Bay'}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <div>
-                    <span className="block text-[10px] font-mono uppercase text-[#BFDBFE]">
-                      4-Digit Gate Pass
-                    </span>
-                    <span className="font-mono text-3xl sm:text-4xl font-bold tracking-widest">
-                      {lastCreated.gatePassCode}
-                    </span>
-                  </div>
-                  <div className="sm:text-right text-xs text-[#E2E8F0] min-w-0">
-                    <p className="font-mono font-bold truncate">
-                      {lastCreated.plateNumber}
-                    </p>
-                    <p className="truncate">{lastCreated.driverName}</p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-2 border-t border-white/15">
-                  <button
-                    type="button"
-                    onClick={() => handleCopyPass(lastCreated)}
-                    className="btn-press flex-1 min-w-[100px] py-2 px-3 rounded-full bg-white text-[#16161d] text-xs font-bold inline-flex items-center justify-center gap-1.5"
-                  >
-                    {copiedId === lastCreated._id ? (
-                      <Check className="w-3.5 h-3.5 text-[#16a34a]" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                    {copiedId === lastCreated._id ? 'Copied!' : 'Copy Pass'}
-                  </button>
-                  <a
-                    href={getWhatsAppUrl(lastCreated)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-press flex-1 min-w-[110px] py-2 px-3 rounded-full bg-[#16a34a] hover:bg-[#15803d] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    WhatsApp
-                  </a>
-                  {lastCreated.driverToken && (
-                    <a
-                      href={`/pass/${lastCreated.driverToken}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn-press flex-1 min-w-[100px] py-2 px-3 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Driver Link
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <WarehouseMap
-              warehouse={currentWarehouse}
-              trucks={trackingData.trucks}
-              title={currentWarehouse?.name || 'Facility Map'}
-              heightClass="h-60 sm:h-72 lg:h-80"
-              compact
-            />
-          </div>
-        </div>
+        </form>
       )}
 
       {/* VIEW 2: MY APPOINTMENTS */}
