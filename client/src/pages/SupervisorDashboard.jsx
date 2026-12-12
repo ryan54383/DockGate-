@@ -1101,21 +1101,21 @@ export default function SupervisorDashboard() {
                     onClick={() => setActiveNav('appointments')}
                     className="btn-press px-3.5 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#ebe6dc] border border-[#16161d]/[0.08] text-xs font-semibold text-[#16161d]"
                   >
-                    Appointments →
+                    Appointments
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveNav('analytics')}
                     className="btn-press px-3.5 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#ebe6dc] border border-[#16161d]/[0.08] text-xs font-semibold text-[#16161d]"
                   >
-                    Bay Analytics →
+                    Bay Analytics
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveNav('history')}
                     className="btn-press px-3.5 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#ebe6dc] border border-[#16161d]/[0.08] text-xs font-semibold text-[#16161d]"
                   >
-                    Gate Log →
+                    Gate Log
                   </button>
                 </div>
               </section>
