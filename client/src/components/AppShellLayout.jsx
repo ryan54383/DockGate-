@@ -84,14 +84,9 @@ export default function AppShellLayout({
           className="flex items-center gap-2.5 text-left"
         >
           <BrandMark size={26} />
-          <div>
-            <h1 className="font-display text-[15px] font-bold tracking-tight text-[#16161d] leading-none">
-              DockGate
-            </h1>
-            <span className="inline-flex items-center text-[11px] font-medium text-[#4f4f5c] mt-1 leading-none">
-              {rolePill.label}
-            </span>
-          </div>
+          <h1 className="font-display text-[16px] font-bold tracking-tight text-[#16161d] leading-none">
+            DockGate
+          </h1>
         </button>
 
         <button
