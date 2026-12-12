@@ -46,12 +46,59 @@ export default function WarehouseMap({
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const markersRef = useRef(new Map());
+  const routeCacheRef = useRef(new Map());
   const fittedRef = useRef(false);
   const [stepTick, setStepTick] = useState(0);
+  const [routeVersion, setRouteVersion] = useState(0);
 
   const center = warehouse?.location || { lat: 19.2813, lng: 73.0483 };
 
-  // Gently advance estimated approaching trucks toward the gate every 4 seconds
+  // Fetch real driving road routes from OSRM (cached per truck origin -> warehouse)
+  useEffect(() => {
+    let cancelled = false;
+    const approaching = trucks.filter(
+      (t) =>
+        t.status !== 'CHECKED_IN' &&
+        t.tracking?.lat != null &&
+        t.tracking?.lng != null
+    );
+
+    approaching.forEach((t) => {
+      const key = `${t._id}:${t.tracking.lat.toFixed(4)},${t.tracking.lng.toFixed(4)}->${center.lat.toFixed(4)},${center.lng.toFixed(4)}`;
+      if (routeCacheRef.current.has(key)) return;
+      routeCacheRef.current.set(key, { status: 'loading', coords: null });
+
+      const url = `https://router.project-osrm.org/route/v1/driving/${t.tracking.lng},${t.tracking.lat};${center.lng},${center.lat}?overview=full&geometries=geojson`;
+      fetch(url)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (cancelled) return;
+          const route = data?.routes?.[0];
+          const rawCoords = route?.geometry?.coordinates;
+          if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+            const latLngs = rawCoords.map(([lng, lat]) => [lat, lng]);
+            routeCacheRef.current.set(key, {
+              status: 'ready',
+              coords: latLngs,
+              distanceKm: route.distance / 1000,
+              durationMin: Math.max(1, Math.round(route.duration / 60)),
+            });
+            setRouteVersion((v) => v + 1);
+          } else {
+            routeCacheRef.current.set(key, { status: 'fallback', coords: null });
+          }
+        })
+        .catch(() => {
+          routeCacheRef.current.set(key, { status: 'fallback', coords: null });
+        });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [trucks, center.lat, center.lng]);
+
+  // Gently advance estimated approaching trucks along their actual road every 4 seconds
   useEffect(() => {
     const id = window.setInterval(() => {
       setStepTick((t) => (t + 1) % 24);
@@ -60,26 +107,54 @@ export default function WarehouseMap({
   }, []);
 
   const trackedTrucks = useMemo(() => {
-    const progress = stepTick * 0.025; // moves up to 57.5% closer then loops smoothly
+    const progress = stepTick * 0.025; // moves up to 57.5% along the road then loops smoothly
     return trucks
       .filter((t) => t.tracking?.lat != null && t.tracking?.lng != null)
       .map((t) => {
         const atDock = t.status === 'CHECKED_IN';
         const isLiveGps = Boolean(t.tracking?.isSharing);
+        const key = `${t._id}:${t.tracking.lat.toFixed(4)},${t.tracking.lng.toFixed(4)}->${center.lat.toFixed(4)},${center.lng.toFixed(4)}`;
+        const cached = routeCacheRef.current.get(key);
+        const roadCoords = cached?.status === 'ready' ? cached.coords : null;
+
         let lat = t.tracking.lat;
         let lng = t.tracking.lng;
+        let remainingRoute = null;
+        let distKm;
+        let etaMin;
 
-        if (!atDock && !isLiveGps) {
-          lat = lat + (center.lat - lat) * progress;
-          lng = lng + (center.lng - lng) * progress;
+        if (!atDock && roadCoords && roadCoords.length >= 2) {
+          const idx = isLiveGps
+            ? 0
+            : Math.min(
+                roadCoords.length - 2,
+                Math.floor(progress * (roadCoords.length - 1))
+              );
+          [lat, lng] = roadCoords[idx];
+          remainingRoute = roadCoords.slice(idx);
+          const remainingFrac = 1 - idx / Math.max(1, roadCoords.length - 1);
+          distKm = Math.max(0.2, (cached.distanceKm || 1) * remainingFrac);
+          etaMin = Math.max(1, Math.round((cached.durationMin || 2) * remainingFrac));
+        } else {
+          if (!atDock && !isLiveGps) {
+            lat = lat + (center.lat - lat) * progress;
+            lng = lng + (center.lng - lng) * progress;
+          }
+          distKm = haversineKm(center.lat, center.lng, lat, lng);
+          etaMin = Math.max(1, Math.round((distKm / 35) * 60));
         }
 
-        const distKm = haversineKm(center.lat, center.lng, lat, lng);
-        const etaMin = Math.max(1, Math.round((distKm / 35) * 60));
-        return { ...t, displayLat: lat, displayLng: lng, distKm, etaMin };
+        return {
+          ...t,
+          displayLat: lat,
+          displayLng: lng,
+          remainingRoute,
+          distKm,
+          etaMin,
+        };
       })
       .sort((a, b) => a.distKm - b.distKm);
-  }, [trucks, center.lat, center.lng, stepTick]);
+  }, [trucks, center.lat, center.lng, stepTick, routeVersion]);
 
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
@@ -143,12 +218,30 @@ export default function WarehouseMap({
       boundsPoints.push(pos);
 
       if (!atDock) {
-        L.polyline([pos, [center.lat, center.lng]], {
-          color: '#8a3f14',
-          weight: 2.2,
-          opacity: 0.65,
-          dashArray: '6, 8',
-        }).addTo(layer);
+        if (t.remainingRoute && t.remainingRoute.length >= 2) {
+          // Real driving road route (white casing + solid burnt-sienna road line)
+          L.polyline(t.remainingRoute, {
+            color: '#ffffff',
+            weight: 6.5,
+            opacity: 0.9,
+            lineCap: 'round',
+            lineJoin: 'round',
+          }).addTo(layer);
+          L.polyline(t.remainingRoute, {
+            color: '#8a3f14',
+            weight: 3.5,
+            opacity: 0.95,
+            lineCap: 'round',
+            lineJoin: 'round',
+          }).addTo(layer);
+        } else {
+          L.polyline([pos, [center.lat, center.lng]], {
+            color: '#8a3f14',
+            weight: 2.5,
+            opacity: 0.65,
+            dashArray: '6, 8',
+          }).addTo(layer);
+        }
       }
 
       const marker = L.marker(pos, {
