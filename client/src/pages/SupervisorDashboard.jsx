@@ -805,9 +805,9 @@ export default function SupervisorDashboard() {
             </div>
           )}
 
-          {/* Main 2-Column Split: Left (Loading Bays) | Right (Live Yard Map) */}
+          {/* Main 2-Column Split: Left (Loading Bays + Capacity) | Right (Live Yard Map) */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <div className="xl:col-span-7 min-w-0">
+            <div className="xl:col-span-7 min-w-0 space-y-5">
               {/* 8-Bay Status Board */}
               <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1033,6 +1033,91 @@ export default function SupervisorDashboard() {
                     </div>
                   </form>
                 )}
+              </section>
+
+              {/* Dock Capacity by Truck Type + Quick Actions */}
+              <section className="bg-white/85 backdrop-blur-md ring-1 ring-white/95 rounded-[28px] p-4 sm:p-6 space-y-4 shadow-[0_24px_50px_-34px_rgba(40,28,16,0.35)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-[#16161d]">
+                      Capacity by Truck Type
+                    </h3>
+                    <p className="text-xs text-[#64748B] mt-0.5">
+                      Live bay availability and scheduled demand across vehicle categories.
+                    </p>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-[#f5f2ec] font-mono text-[11px] font-semibold text-[#4f4f5c]">
+                    {activeWarehouse?.operatingHours?.startHour ?? 6}:00–
+                    {activeWarehouse?.operatingHours?.endHour ?? 22}:00 IST
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {dockTypeBreakdown.map((item) => {
+                    const pct = item.totalBays
+                      ? Math.round((item.openBays / item.totalBays) * 100)
+                      : 0;
+                    return (
+                      <div
+                        key={item.type}
+                        className="rounded-[18px] bg-[#f5f2ec]/75 border border-[#16161d]/[0.07] p-3.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#16161d]">
+                            {item.label}
+                          </span>
+                          <span className="font-mono text-[11px] font-bold text-[#16a34a] tabular-nums">
+                            {item.openBays}/{item.totalBays} open
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[#e5e1d8] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#16a34a] transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-[#6e6e7a]">
+                          <span>{item.bookingsCount} scheduled</span>
+                          <span className="font-mono font-semibold text-[#16161d]">
+                            {pct}% ready
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-3 border-t border-[#16161d]/[0.07] flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBay(true)}
+                    className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#16161d] hover:bg-black text-white text-xs font-medium"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Bay
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('appointments')}
+                    className="btn-press px-3.5 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#ebe6dc] border border-[#16161d]/[0.08] text-xs font-semibold text-[#16161d]"
+                  >
+                    Appointments →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('analytics')}
+                    className="btn-press px-3.5 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#ebe6dc] border border-[#16161d]/[0.08] text-xs font-semibold text-[#16161d]"
+                  >
+                    Bay Analytics →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('history')}
+                    className="btn-press px-3.5 py-2 rounded-full bg-[#f5f2ec] hover:bg-[#ebe6dc] border border-[#16161d]/[0.08] text-xs font-semibold text-[#16161d]"
+                  >
+                    Gate Log →
+                  </button>
+                </div>
               </section>
             </div>
 
