@@ -9,7 +9,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import BrandMark from './BrandMark.jsx';
-import ProfilePage from '../pages/ProfilePage.jsx';
 import SettingsPage from '../pages/SettingsPage.jsx';
 
 const ROLE_PILL = {
@@ -180,7 +179,7 @@ export default function AppShellLayout({
                 accountView === 'settings' ? 'text-[#f7dcb8]' : 'text-[#6e6e7a]'
               }`}
             />
-            <span>Preferences</span>
+            <span>Account &amp; Profile</span>
           </button>
         </div>
       </nav>
@@ -191,7 +190,7 @@ export default function AppShellLayout({
         <button
           type="button"
           onClick={() => {
-            setAccountView('profile');
+            setAccountView('settings');
             setMobileOpen(false);
           }}
           className="btn-press w-full flex items-center gap-2.5 text-left rounded-[18px] p-2 hover:bg-white/80 transition-colors"
@@ -355,9 +354,7 @@ export default function AppShellLayout({
               </div>
             )}
 
-          {accountView === 'profile' ? (
-            <ProfilePage onBack={() => setAccountView(null)} />
-          ) : accountView === 'settings' ? (
+          {accountView === 'settings' ? (
             <SettingsPage onBack={() => setAccountView(null)} />
           ) : (
             children

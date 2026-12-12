@@ -226,12 +226,8 @@ export default function SupplierDashboard() {
 
   async function loadTrucksAndChallans() {
     try {
-      const [tRes, cRes] = await Promise.all([
-        api.getTrucks(),
-        api.getOpenChallans(),
-      ]);
+      const tRes = await api.getTrucks();
       setSavedTrucks(tRes.trucks || []);
-      setOpenChallans(cRes.challans || []);
     } catch (err) {
       setError(err.message);
     }
@@ -350,18 +346,6 @@ export default function SupplierDashboard() {
         truck: t,
       })),
     [savedTrucks]
-  );
-
-  const challanDropdownOptions = useMemo(
-    () =>
-      openChallans.map((c) => ({
-        key: c.poNumber,
-        label: c.poNumber,
-        sublabel: c.label.split('·')[1]?.trim() || 'Open',
-        searchText: c.label,
-        poNumber: c.poNumber,
-      })),
-    [openChallans]
   );
 
   // Active trips per driver (locked until driver returns / checks out)

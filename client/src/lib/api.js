@@ -1,6 +1,9 @@
-import { handleMockRequest } from './mockApi.js';
-
 const API_BASE = '/api';
+
+async function runDevMock(path, options) {
+  const { handleMockRequest } = await import('./mockApi.js');
+  return handleMockRequest(path, options);
+}
 
 // Clear any legacy persistent token so closing the browser always logs out
 try {
@@ -43,7 +46,7 @@ async function request(path, options = {}) {
     if (isProd) {
       setStoredToken(null);
     } else {
-      return handleMockRequest(path, options);
+      return runDevMock(path, options);
     }
   }
 
@@ -80,7 +83,7 @@ async function request(path, options = {}) {
 
   if (!res) {
     if (!isProd) {
-      return handleMockRequest(path, options);
+      return runDevMock(path, options);
     }
     throw new Error(
       lastNetworkErr?.message ||
@@ -93,7 +96,7 @@ async function request(path, options = {}) {
   // In local dev only, fall back to offline mock if local port 5000 is down.
   // In production, surface the real server error so signups always hit MongoDB.
   if (!isProd && res.status >= 500 && !data?.error?.code) {
-    return handleMockRequest(path, options);
+    return runDevMock(path, options);
   }
 
   if (!res.ok) {

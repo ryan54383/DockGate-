@@ -80,31 +80,23 @@ export default function SupervisorAnalyticsCharts({
     Bookings: row.bookingsCount,
   }));
 
-  // 4. Turnaround Dwell Time Trend (live completed/checked-in or per-bay baseline)
+  // 4. Turnaround Dwell Time Trend (real completed deliveries only — no fake placeholder curve)
   const completedBookings = bookings
     .filter((b) => b.checkedInAt && b.completedAt)
     .slice(0, 8)
     .reverse();
 
-  const dwellData =
-    completedBookings.length >= 2
-      ? completedBookings.map((b, idx) => ({
-          label: b.bayId?.bayCode || `Truck ${idx + 1}`,
-          minutes: Math.round(
-            Math.max(
-              5,
-              (new Date(b.completedAt).getTime() -
-                new Date(b.checkedInAt).getTime()) /
-                60000
-            )
-          ),
-        }))
-      : (bays.length > 0 ? bays.slice(0, 6) : [{ bayCode: 'BAY-01' }]).map(
-          (bay, idx) => ({
-            label: bay.bayCode,
-            minutes: [34, 41, 37, 43, 36, 39][idx % 6],
-          })
-        );
+  const dwellData = completedBookings.map((b, idx) => ({
+    label: b.bayId?.bayCode || `Truck ${idx + 1}`,
+    minutes: Math.round(
+      Math.max(
+        1,
+        (new Date(b.completedAt).getTime() -
+          new Date(b.checkedInAt).getTime()) /
+          60000
+      )
+    ),
+  }));
 
   const missedRate = bookings.length
     ? Math.round(
@@ -305,6 +297,16 @@ export default function SupervisorAnalyticsCharts({
             </p>
           </div>
           <div className="h-64 w-full">
+            {dwellData.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-6 rounded-[18px] bg-[#f5f2ec]/60 border border-[#16161d]/[0.06]">
+                <p className="text-sm font-semibold text-[#16161d]">
+                  No completed deliveries yet
+                </p>
+                <p className="text-xs text-[#6e6e7a] mt-1 max-w-xs">
+                  Once a Gate Guard checks a truck in and out, live turnaround dwell times will plot here against the 45-minute target.
+                </p>
+              </div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={dwellData}
@@ -357,6 +359,7 @@ export default function SupervisorAnalyticsCharts({
                 />
               </AreaChart>
             </ResponsiveContainer>
+            )}
           </div>
         </section>
       </div>

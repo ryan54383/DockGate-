@@ -457,9 +457,9 @@ export default function SupervisorDashboard() {
             ),
           0
         ) / completedWithTimes.length
-      : 38.5;
-  const avgDwellLabel = `${avgDwellNum.toFixed(1)}m`;
-  const dwellDelta = (45 - avgDwellNum).toFixed(1);
+      : null;
+  const avgDwellLabel = avgDwellNum != null ? `${avgDwellNum.toFixed(1)}m` : '—';
+  const dwellDelta = avgDwellNum != null ? (45 - avgDwellNum).toFixed(1) : null;
   const activeWarehouse =
     warehouses.find((w) => w._id === selectedWhId) ||
     trackingData.warehouse ||
@@ -755,12 +755,18 @@ export default function SupervisorDashboard() {
                 <div
                   className="h-full rounded-full bg-[#16a34a]"
                   style={{
-                    width: `${Math.min(100, Math.round((avgDwellNum / 60) * 100))}%`,
+                    width: `${
+                      avgDwellNum != null
+                        ? Math.min(100, Math.round((avgDwellNum / 60) * 100))
+                        : 0
+                    }%`,
                   }}
                 />
               </div>
               <div className="text-[11px] text-[#6e6e7a]">
-                {Number(dwellDelta) >= 0
+                {dwellDelta == null
+                  ? 'No completed trips yet'
+                  : Number(dwellDelta) >= 0
                   ? `${dwellDelta}m under target`
                   : `${Math.abs(Number(dwellDelta)).toFixed(1)}m over target`}
               </div>

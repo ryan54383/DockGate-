@@ -473,9 +473,9 @@ function Nav({ onNavigateLogin }) {
 const ORDER = ['bays', 'gate', 'yard'];
 
 const HUB_SLIDES = [
-  { label: 'Northgate Hub', bay: 'BAY-04', slot: '2:00 PM', dot: '#16a34a', prompt: 'Northgate Hub · 2:00 PM · Standard 20ft' },
-  { label: 'Main Gatehouse', bay: 'BAY-02', slot: '3:00 PM', dot: '#e8862a', prompt: 'Westgate Cold Hub · 3:00 PM · Reefer' },
-  { label: 'Chakan Yard', bay: 'BAY-07', slot: '4:00 PM', dot: '#2563eb', prompt: 'Chakan Logistics · 4:00 PM · Flatbed' },
+  { label: 'Keystone Cargo Hub', bay: 'BAY-04', slot: '2:00 PM', dot: '#16a34a', prompt: 'Keystone Cargo Hub · 2:00 PM · Standard 20ft' },
+  { label: 'Keystone Cold Wing', bay: 'BAY-03', slot: '3:00 PM', dot: '#e8862a', prompt: 'Keystone Cargo Hub · 3:00 PM · Cold / Reefer' },
+  { label: 'Keystone Heavy Yard', bay: 'BAY-05', slot: '4:00 PM', dot: '#2563eb', prompt: 'Keystone Cargo Hub · 4:00 PM · Flatbed' },
 ];
 
 function Hero({ onNavigateLogin }) {
