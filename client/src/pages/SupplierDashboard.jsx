@@ -41,8 +41,8 @@ function addDaysUtc(dateStr, days) {
 
 const TRUCK_TYPES = [
   { dockType: 'STANDARD', vehicleType: '20ft Container', label: 'Standard' },
-  { dockType: 'REFRIGERATED', vehicleType: 'Refrigerated', label: 'Cold / Reefer' },
-  { dockType: 'FLATBED', vehicleType: 'Flatbed', label: 'Flatbed' },
+  { dockType: 'REFRIGERATED', vehicleType: 'Cold / Reefer Truck', label: 'Cold / Reefer' },
+  { dockType: 'FLATBED', vehicleType: 'Flatbed / Trailer', label: 'Flatbed' },
   { dockType: 'HAZMAT', vehicleType: 'Hazmat Tanker', label: 'Hazmat' },
 ];
 
@@ -63,7 +63,7 @@ const DISPATCH_FLEET = [
   {
     id: 'fleet-2',
     dockType: 'REFRIGERATED',
-    vehicleType: 'Refrigerated',
+    vehicleType: 'Cold / Reefer Truck',
     label: 'Cold / Reefer',
     plateNumber: 'MH-12-TR-9088',
     image: '/img/dockgate/reefer.jpg',
@@ -76,7 +76,7 @@ const DISPATCH_FLEET = [
   {
     id: 'fleet-3',
     dockType: 'FLATBED',
-    vehicleType: 'Flatbed',
+    vehicleType: 'Flatbed / Trailer',
     label: 'Flatbed Trailer',
     plateNumber: 'TN-09-FL-3310',
     image: '/img/dockgate/flatbed.jpg',

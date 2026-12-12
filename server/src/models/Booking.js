@@ -12,7 +12,10 @@ export const VEHICLE_TYPES = Object.freeze([
   '20ft Container',
   '32ft Container',
   'Cold / Reefer Truck',
+  'Refrigerated',
   'Flatbed / Trailer',
+  'Flatbed',
+  'Flatbed Trailer',
   'Hazmat Tanker',
 ]);
 
